@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.3.0 (2026-12-20)
+
+- Fast-pass gated Mel-Band RoFormer / SCNet XL multi-model separation cascade and 32-bit float
+  subtraction residual recovery (`breakdig/separate.py`): adds the pluggable `SeparationStage`
+  protocol, `SeparationResult`, `CascadeConfig`, `AudioSeparatorStage`, and `CascadeSeparator`
+  (sharing the separation stage contract with `earforge`). Dense or bleeding mixes trigger
+  sequential vocal extraction, exact 32-bit float vocal subtraction (`mix - vocals`), SCNet XL
+  instrumental separation, and exact float32 residual recovery (`recover_residual_float32`) to
+  cut stem bleed by 20-35 dB while simple passages skip the heavy models. Exposed via opt-in
+  `--cascade {off,auto,always}` on `index`, `export`, and `drill` (default `off`).
+- Constant-RAM streaming Signalsmith Stretch renderer (`breakdig/drill.py`): adds
+  `StreamingStretcher`, `stream_stretch`, and `render_streaming` using bounded working chunks,
+  steady-state interior overlap-add crossfading, unity bypass at 100% speed, streaming
+  `soxr.ResampleStream` resampling, and a pure-NumPy WSOLA Hann overlap-add fallback when
+  `python-stretch` is absent. `breakdig drill` now streams directly into WAV and MP3 sinks
+  while keeping `drill.render()` backwards compatible.
+- Detected downbeat and meter count-ins (`breakdig/beats.py`, `breakdig/drill.py`,
+  `breakdig/cli.py`): adds `MeterInfo`, `detect_meter`, `subdivision_accents`, and
+  `plan_from_beats` to infer beats-per-bar (3/4, 4/4, 5/4, 6/8, etc.), tempo, first downbeat,
+  and anacrusis pickup alignment. `breakdig drill --count-in auto` aligns count-in clicks to
+  the track's detected meter and first downbeat while keeping `--count-in 4` as the default.
+
 ## 0.2.0 (2026-10-04)
 
 - `breakdig drill` turns a setlist (a folder, loose files, or an .m3u/.txt list) into one

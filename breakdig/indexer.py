@@ -17,7 +17,15 @@ import soundfile as sf
 from . import audio, profile, scan
 from .beats import MIN_DOWNBEATS, BeatTracker
 from .db import STEMS, Index, model_dir
-from .separate import CHUNK_SECONDS, LONG_FILE_SECONDS, SAMPLE_RATE, Separator
+from .separate import (
+    CHUNK_SECONDS,
+    DEFAULT_MODEL,
+    LONG_FILE_SECONDS,
+    SAMPLE_RATE,
+    CascadeConfig,
+    CascadeSeparator,
+    Separator,
+)
 
 log = logging.getLogger("breakdig")
 
@@ -140,11 +148,12 @@ def _peak(path: str) -> float:
 
 
 class Indexer:
-    def __init__(self, index: Index, model: str | None = None, shifts: int = 1):
+    def __init__(self, index: Index, model: str | None = None, shifts: int = 1, cascade: str = "off"):
         self.index = index
         self.model = model
         self.shifts = shifts
-        self._sep: Separator | None = None
+        self.cascade = cascade
+        self._sep: Separator | CascadeSeparator | None = None
         self._beats: BeatTracker | None = None
         self._lock = _lock(index.home / "index.lock")
         index.sweep_profiles()
@@ -173,10 +182,18 @@ class Indexer:
             raise Abort(f"cannot load the models: {type(e).__name__}: {e}") from e
 
     @property
-    def separator(self) -> Separator:
+    def separator(self) -> Separator | CascadeSeparator:
         if self._sep is None:
-            kw = {"model": self.model} if self.model else {}
-            self._sep = Separator(model_dir(), shifts=self.shifts, **kw)
+            if self.cascade != "off":
+                cfg = CascadeConfig(
+                    mode=self.cascade,
+                    fast_model=self.model or DEFAULT_MODEL,
+                    shifts=self.shifts,
+                )
+                self._sep = CascadeSeparator(model_dir(), config=cfg)
+            else:
+                kw = {"model": self.model} if self.model else {}
+                self._sep = Separator(model_dir(), shifts=self.shifts, **kw)
         return self._sep
 
     @property

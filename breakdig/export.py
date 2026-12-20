@@ -17,7 +17,7 @@ from . import audio
 from .db import model_dir
 from .isolate import PAD_SECONDS, isolate, stems_name
 from .query import Section
-from .separate import Separator
+from .separate import CascadeConfig, CascadeSeparator, Separator
 
 SNAP_SECONDS = 0.002
 MAX_NAME = 120
@@ -291,8 +291,10 @@ def _row_from_tags(file: str, tags, origin: tuple) -> dict:
     return _csv_row(file, str(tags.get("TPE1", "")), title, bars, bpm, start, end, source, stems or "")
 
 
-def load_separator() -> Separator:
+def load_separator(cascade: str = "off") -> Separator | CascadeSeparator:
     try:
+        if cascade != "off":
+            return CascadeSeparator(model_dir(), config=CascadeConfig(mode=cascade))
         return Separator(model_dir())
     except Exception as e:
         raise ValueError(f"cannot load the separation model: {type(e).__name__}: {e}") from e
@@ -307,7 +309,7 @@ class Exported:
 
 
 def export(sections: list[Section], out_dir: str, sp404: str | None = None, keep=(),
-           separator: Separator | None = None) -> list[Exported]:
+           separator: Separator | CascadeSeparator | None = None, cascade: str = "off") -> list[Exported]:
     """Write each section to out_dir, for the SP-404 model sp404 names if given. With keep, only
     those stems of each, separated with separator or with one loaded when the first section needs it."""
     if sp404 and sp404 not in SP404_RATES:
@@ -335,7 +337,7 @@ def export(sections: list[Section], out_dir: str, sp404: str | None = None, keep
                 results.append(Exported(s, None, skipped=True))
                 continue
             if keep and separator is None:
-                separator = load_separator()
+                separator = load_separator(cascade) if cascade != "off" else load_separator()
             try:
                 clip = cut(s.path, s.start, s.end, keep, separator)
                 if folder:
