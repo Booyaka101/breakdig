@@ -70,7 +70,7 @@ def print_table(sections):
               f"{_clock(s.end):>9} {bpm:>6} {clean:>6}{flag}")
 
 
-def _index_files(index, files, model=None, shifts=1, retry_failed=False, say=print) -> dict[str, int]:
+def _index_files(index, files, model=None, shifts=1, retry_failed=False, say=print, cascade="off") -> dict[str, int]:
     """Index whatever in files is not in index yet, with progress output; resumable.
 
     The shared core of `breakdig index` and `breakdig drill`. `say` prints the
@@ -93,7 +93,8 @@ def _index_files(index, files, model=None, shifts=1, retry_failed=False, say=pri
     log.addHandler(handler)
     log.setLevel(logging.INFO)
     try:
-        with Indexer(index, model=model, shifts=shifts) as indexer:
+        ix_kw = {"cascade": cascade} if cascade != "off" else {}
+        with Indexer(index, model=model, shifts=shifts, **ix_kw) as indexer:
             say(f"Scanning {len(files)} files...")
             todo, known = indexer.pending(tqdm(files, unit="file", dynamic_ncols=True, leave=False),
                                           retry_failed=retry_failed)
@@ -144,7 +145,7 @@ def cmd_index(args):
         print(f"No audio files found (looked for {', '.join(sorted(e[1:] for e in scan.AUDIO_EXTS))}).")
         return
     with Index(args.home) as index:
-        _index_files(index, files, args.model, args.shifts, args.retry_failed)
+        _index_files(index, files, args.model, args.shifts, args.retry_failed, cascade=args.cascade)
 
 
 def _report_problem(bar, index, f, status):
@@ -178,7 +179,8 @@ def cmd_export(args):
         if not sections:
             print(f"Nothing to export. {_none_found(args, index)}")
             return
-    results = export(sections, args.out, sp404=args.sp404, keep=keep)
+    export_kw = {"cascade": args.cascade} if args.cascade != "off" else {}
+    results = export(sections, args.out, sp404=args.sp404, keep=keep, **export_kw)
     out, wrote = Path(args.out).resolve(), 0
     for r in results:
         if r.path:
@@ -297,7 +299,7 @@ def cmd_drill(args):
 
     from . import drill, scan
     from .drill import (SWEET_SPOT_FLOOR, drill_name, free_path, mine, open_sink, origin_text,
-                        plan, render, separator_beep, total_seconds, wav_subtype)
+                        plan, plan_from_beats, render_streaming, separator_beep, total_seconds, wav_subtype)
     from .export import load_separator
     from .isolate import isolate, stems_name
     from .query import get_section
@@ -370,7 +372,10 @@ def cmd_drill(args):
                     mix = np.ascontiguousarray(mix[:, :2])
                 if keep:
                     if separator is None:
-                        separator = load_separator()
+                        separator = (
+                            load_separator(args.cascade)
+                            if args.cascade != "off" else load_separator()
+                        )
                     mix = isolate(mix, rate, keep, separator)
                 if args.combined:
                     if mix.shape[1] == 1:  # one width for the whole file
@@ -378,7 +383,22 @@ def cmd_drill(args):
                     peak = float(np.abs(mix).max(initial=0.0))
                     if peak > 1.0:
                         mix = mix / peak  # int containers have no headroom; turn down, don't clip
-                rungs = plan(end - start, bpm, ladder, args.passes, args.count_in, args.gap_bars)
+                if args.count_in == "auto":
+                    raw_beats = np.frombuffer(row["beats"], dtype=np.float64) if row["beats"] else np.zeros(0)
+                    bar_arr = index.bars_for([row["id"]]).get(row["id"])
+                    downbeats = bar_arr[:, 0] if bar_arr is not None and len(bar_arr) else np.zeros(0)
+                    if args.bars:
+                        raw_beats = raw_beats[(raw_beats >= start - 1e-4) & (raw_beats <= end + 1e-4)] - start
+                        downbeats = downbeats[(downbeats >= start - 1e-4) & (downbeats <= end + 1e-4)] - start
+                    rungs, _meter = plan_from_beats(
+                        end - start, raw_beats, downbeats, ladder,
+                        passes=args.passes, count_in=None, gap_bars=args.gap_bars,
+                        default_bpm=bpm, align_downbeat=True,
+                    )
+                    effective_count_in = rungs[0].count_in_beats
+                else:
+                    effective_count_in = args.count_in
+                    rungs = plan(end - start, bpm, ladder, args.passes, effective_count_in, args.gap_bars)
             except (audio.DecodeError, OSError, RuntimeError, ValueError) as e:
                 hint = " Close other programs using the GPU, then run the same command again." \
                     if "out of memory" in str(e).lower() else ""
@@ -400,7 +420,7 @@ def cmd_drill(args):
             # The tag stores the stems in the machine form (bass+drums+other), which is what
             # a rerun with the opposite --keep/--drop spelling must still recognise as its own.
             tag_stems = stems_name(keep)
-            comment = origin_text(f, ladder.label, args.passes, args.count_in, args.gap_bars,
+            comment = origin_text(f, ladder.label, args.passes, effective_count_in, args.gap_bars,
                                   bars_label, tag_stems, row["key"] or "")
             drill_title = f"{title} - drill {ladder.label}" + (f" ({stems_label})" if stems_label else "")
             try:
@@ -416,11 +436,11 @@ def cmd_drill(args):
                     song_offset = cursor
                     if args.format == "wav":
                         song_cues.append((round(song_offset * out_rate), title[:80]))
-                    for block in render(mix, rate, out_rate, rungs, args.passes, args.count_in):
+                    for block in render_streaming(mix, rate, out_rate, rungs, args.passes, effective_count_in):
                         combined.write(block)
                     cursor += seconds
                 else:
-                    ident = mine(f, row["key"] or "", ladder.label, args.passes, args.count_in,
+                    ident = mine(f, row["key"] or "", ladder.label, args.passes, effective_count_in,
                                  args.gap_bars, bars_label, tag_stems)
                     dest = free_path(out, drill_name(artist, title, ladder.label, args.format), ident)
                     song_offset = 0.0
@@ -429,7 +449,7 @@ def cmd_drill(args):
                     # editor can jump straight to any speed.
                     cues = _rung_cues(rungs, args.passes, out_rate) if args.format == "wav" else None
                     try:
-                        for block in render(mix, rate, out_rate, rungs, args.passes, args.count_in):
+                        for block in render_streaming(mix, rate, out_rate, rungs, args.passes, effective_count_in):
                             sink.write(block)
                         sink.finish(artist, drill_title, album, seconds, comment, cues)
                     except BaseException:
@@ -459,10 +479,11 @@ def cmd_drill(args):
                                         "offset": round(r.offset + song_offset, 3)} for r in rungs]})
         if combined is not None:
             dest = combined.dest
+            combined_count_in = 4 if args.count_in == "auto" else args.count_in
             combined.finish("breakdig", f"drill {ladder.label}"
                             + (f" - {stems_label}" if stems_label else ""), "", cursor,
                             origin_text(f"combined: {len(rows)} song(s)", ladder.label, args.passes,
-                                        args.count_in, args.gap_bars, "", tag_stems, ""),
+                                        combined_count_in, args.gap_bars, "", tag_stems, ""),
                             song_cues if args.format == "wav" else None)
             rendered += 1
             if not args.json:
@@ -533,6 +554,12 @@ def cmd_ui(args):
     # preview request, which it does on every play.
     loop = "asyncio:SelectorEventLoop" if sys.platform == "win32" else "auto"
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning", loop=loop)
+
+
+def _count_in_arg(text: str) -> int | str:
+    if text.strip().lower() == "auto":
+        return "auto"
+    return _positive(text)
 
 
 def _positive(text: str, least: int = 1) -> int:
@@ -615,6 +642,8 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("index", parents=[common], help="separate and profile audio files (resumable)")
     s.add_argument("paths", nargs="+", type=_path, help="folders or files")
     s.add_argument("--model", help="audio-separator model file (default htdemucs_ft.yaml)")
+    s.add_argument("--cascade", choices=["off", "auto", "always"], default="off",
+                   help="multi-model RoFormer/SCNet cascade mode (default off)")
     s.add_argument("--shifts", type=lambda t: _positive(t, 0), default=1,
                    help="Demucs random shifts; 2 is slightly cleaner and twice as slow (default 1)")
     s.add_argument("--retry-failed", action="store_true", help="try previously failed files again")
@@ -638,6 +667,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--keep", metavar="STEMS",
                    help="only these stems, separated again from each section, e.g. drums or drums,bass; "
                         "seconds per section on a GPU, far longer on CPU")
+    s.add_argument("--cascade", choices=["off", "auto", "always"], default="off",
+                   help="multi-model RoFormer/SCNet cascade mode for --keep (default off)")
     s.set_defaults(func=cmd_export)
 
     s = sub.add_parser("stats", parents=[common], help="what is in the index")
@@ -660,8 +691,10 @@ def build_parser() -> argparse.ArgumentParser:
                    help="only these stems, separated again per song, e.g. drums,bass; needs a "
                         "GPU and about a separation per song")
     s.add_argument("--drop", metavar="STEMS", help="the mix without these stems, e.g. vocals")
-    s.add_argument("--count-in", type=_positive, default=4,
-                   help="clicks before each rung (default 4)")
+    s.add_argument("--count-in", type=_count_in_arg, default=4,
+                   help="clicks before each rung, or 'auto' for detected meter/downbeat (default 4)")
+    s.add_argument("--cascade", choices=["off", "auto", "always"], default="off",
+                   help="multi-model RoFormer/SCNet cascade mode for --keep/--drop (default off)")
     s.add_argument("--gap-bars", type=_positive, default=1,
                    help="bars of silence after each rung (default 1)")
     s.add_argument("--bars", type=_bars, metavar="A-B",
