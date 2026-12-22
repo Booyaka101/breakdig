@@ -1,0 +1,88 @@
+{
+  "title": "breakdig",
+  "repo_slug": "breakdig",
+  "category": "AUDIO / SAMPLING",
+  "meta_right": "v0.3.0 · PYTHON 3.11 · MIT",
+  "tagline": "Find bar-exact drum breaks and acapellas locally, export SP-404 loops, and render tempo drills.",
+  "schematic": "radar",
+  "status": "ok",
+  "metrics": [
+    ["SEPARATION", "Demucs + RoFormer"],
+    ["SPEED (RTX 4090)", "12.6x realtime"],
+    ["EXPORT", "WAV / SP-404 / MP3"],
+    ["RUNTIME", "Local · GPU / CPU"]
+  ],
+  "buttons": [
+    {"label": "QUICK START", "primary": true},
+    {"label": "RELEASE V0.3.0"},
+    {"label": "PYPI PACKAGE"}
+  ],
+  "pipeline": [
+    {
+      "title": "Scan",
+      "lines": ["14+ audio formats", "Dedup & move tracking"]
+    },
+    {
+      "title": "Separate",
+      "lines": ["htdemucs_ft stems", "Opt-in RoFormer/SCNet"]
+    },
+    {
+      "title": "Grid",
+      "lines": ["beat_this downbeats", "Per-bar dB SQLite idx"]
+    },
+    {
+      "title": "Find",
+      "accent": true,
+      "lines": ["--only / --no filters", "CLEAN dB bleed rank"]
+    },
+    {
+      "title": "Export",
+      "lines": ["Bar-cut WAV & SP-404", "Streaming drill MP3"]
+    }
+  ],
+  "telemetry_chart": {
+    "subtitle": "RTX 4090 / HTDEMUCS_FT · MEASURED",
+    "rows": [
+      {
+        "label": "Signalsmith Stretch",
+        "pct": 0.94,
+        "value": "~90x RT (1 CPU core)",
+        "tone": "forest"
+      },
+      {
+        "label": "21-min MP3 (chunked)",
+        "pct": 0.48,
+        "value": "89 s total",
+        "tone": "forest"
+      },
+      {
+        "label": "Index 64 tracks (2.5 h)",
+        "pct": 0.40,
+        "value": "12.6x RT · 11.3 s/trk",
+        "tone": "accent"
+      },
+      {
+        "label": "--keep re-separation",
+        "pct": 0.22,
+        "value": "~6x RT · 78 s / 7.5 m",
+        "tone": "neutral"
+      }
+    ]
+  },
+  "demo": {
+    "title": "breakdig · powershell",
+    "lines": [
+      {"kind": "cmd", "text": "breakdig index D:\\Music\\Breaks"},
+      {"kind": "dim", "text": "Scanning 14 files... 0 already indexed, 14 to do."},
+      {"kind": "ok", "text": "Done in 189s: 14 ok. (13.5s/track avg)"},
+      {"kind": "cmd", "text": "breakdig find --silence-db 25"},
+      {"kind": "out", "text": "13:107-109  Bebop - Fidget Kaos            3 bars  130.0 BPM  -29.8 dB"},
+      {"kind": "cmd", "text": "breakdig export --silence-db 25 --sp404 --out D:\\Samples\\sp404"},
+      {"kind": "accent", "text": "wrote BRK_0001.WAV, BRK_0002.WAV, BRK_0003.WAV + index.csv"}
+    ]
+  },
+  "telemetry": {
+    "github_release": true,
+    "pypi": "breakdig"
+  }
+}
