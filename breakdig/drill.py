@@ -108,9 +108,9 @@ def plan(song_seconds: float, bpm: float, ladder: Ladder, passes: int = 1,
     every pass but the file's very last one. The count-in and the gap run at the
     rung's own tempo, so the click always matches what follows. A bar defaults to
     four beats at the song's bpm, or `beats_per_bar` when a detected meter is given."""
-    if song_seconds <= 0:
+    if not math.isfinite(song_seconds) or song_seconds <= 0:
         raise ValueError(f"nothing to drill: the song is {song_seconds:.3f}s long")
-    if bpm <= 0:
+    if not math.isfinite(bpm) or bpm <= 0:
         raise ValueError(f"a drill needs a tempo, got {bpm:g} BPM")
     if beats_per_bar < 1:
         raise ValueError(f"beats_per_bar must be 1 or more, got {beats_per_bar}")
@@ -746,7 +746,15 @@ class Mp3Sink:
         os.replace(self.tmp, self.dest)
 
     def abort(self) -> None:
-        self.enc.proc.stdin.close()
+        for stream in (self.enc.proc.stdin, self.enc.proc.stderr):
+            if stream is None:
+                continue
+            try:
+                if stream is self.enc.proc.stderr:
+                    stream.read()
+                stream.close()
+            except OSError:
+                pass
         self.enc.proc.wait()
         self.tmp.unlink(missing_ok=True)
 

@@ -62,9 +62,9 @@ def cut(path: str, start: float, end: float, keep=(), separator=None) -> Clip:
     sr = p.sample_rate
     if keep:
         x = isolate(x, sr, keep, separator)
-    radius = int(round(SNAP_SECONDS * sr))
-    a = quietest_point(x, int(round((start - t0) * sr)), radius)
-    b = quietest_point(x, int(round((end - t0) * sr)), radius)
+    radius = round(SNAP_SECONDS * sr)
+    a = quietest_point(x, round((start - t0) * sr), radius)
+    b = quietest_point(x, round((end - t0) * sr), radius)
     return Clip(np.ascontiguousarray(x[a:b]), sr, p.bits, t0 + a / sr, stems_name(keep))
 
 
@@ -162,15 +162,20 @@ def add_cues(path: Path, frames: list[int], labels: list[str] | None = None) -> 
     if not frames:
         return
     labels = labels or [f"beat {i}" for i in range(1, len(frames) + 1)]
+    if len(labels) != len(frames):
+        raise ValueError(f"expected {len(frames)} cue labels, got {len(labels)}")
     cue = struct.pack("<I", len(frames)) + b"".join(
         struct.pack("<II4sIII", i, f, b"data", 0, 0, f) for i, f in enumerate(frames, 1))
-    labels = b"".join(_chunk(b"labl", struct.pack("<I", i) + label.encode() + b"\0")
-                      for i, label in enumerate(labels, 1))
+    label_chunks = b"".join(_chunk(b"labl", struct.pack("<I", i) + label.encode() + b"\0")
+                            for i, label in enumerate(labels, 1))
+    payload = _chunk(b"cue ", cue) + _chunk(b"LIST", b"adtl" + label_chunks)
     with open(path, "r+b") as f:
         if f.read(4) != b"RIFF":
             return  # RF64, past 4 GB
         f.seek(0, os.SEEK_END)
-        f.write(_chunk(b"cue ", cue) + _chunk(b"LIST", b"adtl" + labels))
+        if f.tell() + len(payload) - 8 > 0xFFFFFFFF:
+            return  # keep standard RIFF size valid near the 4 GB boundary
+        f.write(payload)
         size = f.tell() - 8
         f.seek(4)
         f.write(struct.pack("<I", size))

@@ -42,7 +42,7 @@ def bars_from_downbeats(downbeats: np.ndarray, mix_db: np.ndarray, hop_seconds: 
         return np.zeros((0, 2))
     bars = np.stack([d[:-1], d[1:]], axis=1)
     end = d[-1] + float(np.median(np.diff(d)[-4:]))
-    tail = mix_db[int(round(d[-1] / hop_seconds)):int(round(end / hop_seconds))]
+    tail = mix_db[round(d[-1] / hop_seconds):round(end / hop_seconds)]
     # The envelope drops a trailing partial frame, so a bar ending there may be one frame short.
     if len(tail) >= (end - d[-1]) / hop_seconds - 1 and np.mean(tail > TAIL_DB) >= 0.9:
         return np.vstack([bars, [d[-1], end]])

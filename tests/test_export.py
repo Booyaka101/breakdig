@@ -391,3 +391,10 @@ def test_beats_are_cue_points(fixture_audio, tmp_path, sp404):
     assert np.abs(np.diff(cues[1:]) - 0.5 * rate).max() <= 1
     assert abs(cues[1] - 0.499 * rate) <= 0.002 * rate + 1  # off by at most the snap
     assert str(WAVE(r.path).tags["TIT2"]) == "Test Track (bars 5-8)"
+
+
+def test_add_cues_rejects_mismatched_label_count(fixture_audio, tmp_path):
+    dest = tmp_path / "cues.wav"
+    sf.write(dest, np.zeros((4410, 2), dtype=np.float32), 44100, subtype="PCM_16")
+    with pytest.raises(ValueError, match="cue labels"):
+        export_module.add_cues(dest, [0, 100], ["only one"])

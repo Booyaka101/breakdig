@@ -37,7 +37,7 @@ def have_ffmpeg() -> bool:
 
 def _run(cmd: list[str]) -> subprocess.CompletedProcess:
     try:
-        return subprocess.run(cmd, capture_output=True, creationflags=_NO_WINDOW)
+        return subprocess.run(cmd, capture_output=True, check=False, creationflags=_NO_WINDOW)
     except FileNotFoundError:
         raise DecodeError(FFMPEG_HINT) from None
 

@@ -1,6 +1,7 @@
 """Local web UI: filter sections, audition them, export the keepers."""
 
 import asyncio
+import functools
 import os
 import subprocess
 import sys
@@ -19,7 +20,16 @@ from .. import __version__, audio
 from ..db import STEMS, Index
 from ..export import cut, export, exported_as, load_separator, write_wav
 from ..isolate import stems_name
-from ..query import SILENT_DB, SORTS, find, get_section, keep_from, parse_bpm, pattern_from, search_tracks
+from ..query import (
+    SILENT_DB,
+    SORTS,
+    find,
+    get_section,
+    keep_from,
+    parse_bpm,
+    pattern_from,
+    search_tracks,
+)
 
 STATIC = Path(__file__).parent / "static"
 LOCAL_HOSTS = ["127.0.0.1", "localhost", "::1"]
@@ -79,20 +89,33 @@ def prune(folder: Path, keep_bytes: int) -> None:
                 pass  # being served right now; it goes next time
 
 
+@functools.lru_cache(maxsize=1)
+def cuda_available() -> bool:
+    try:
+        import torch
+
+        return bool(torch.cuda.is_available())
+    except (ImportError, RuntimeError, OSError):
+        return False
+
+
 class SharedSeparator:
     """Loaded on first use, and separating one section at a time so two cannot fill the GPU."""
 
-    def __init__(self):
+    def __init__(self, cascade: str = "off"):
+        self._cascade = cascade
         self._sep, self._lock = None, threading.Lock()
 
     def separate(self, *args, **kwargs):
         with self._lock:
             if self._sep is None:
-                self._sep = load_separator()
+                self._sep = load_separator(self._cascade) if self._cascade != "off" else load_separator()
             return self._sep.separate(*args, **kwargs)
 
 
-def create_app(home=None, host: str = "127.0.0.1") -> FastAPI:
+def create_app(home=None, host: str = "127.0.0.1", cascade: str = "off") -> FastAPI:
+    if cascade not in ("off", "auto", "always"):
+        raise ValueError(f"cascade must be 'off', 'auto', or 'always', got {cascade!r}")
     app = FastAPI(title="breakdig", version=__version__, docs_url=None, redoc_url=None)
     # Refuse requests addressed to any other name, so a web page cannot reach this
     # server through DNS rebinding. Binding to another interface is an explicit opt-out.
@@ -103,9 +126,10 @@ def create_app(home=None, host: str = "127.0.0.1") -> FastAPI:
     async def same_origin_only(request: Request, call_next):
         # A page on any other site can send simple requests here without a CORS preflight.
         origin = request.headers.get("origin")
+        req_host = (request.headers.get("host") or "").lower()
         if request.url.path.startswith("/api/") and (
                 request.headers.get("sec-fetch-site") in ("cross-site", "same-site")
-                or (origin and origin.split("://", 1)[-1] != request.headers.get("host"))):
+                or (origin and origin.split("://", 1)[-1].lower() != req_host)):
             return JSONResponse({"detail": "requests from other sites are refused"}, status_code=403)
         return await call_next(request)
 
@@ -116,7 +140,7 @@ def create_app(home=None, host: str = "127.0.0.1") -> FastAPI:
     export_lock = threading.Lock()
     # Two requests for one uncached clip would write the same file; other clips need not wait.
     clip_locks, clip_locks_guard = weakref.WeakValueDictionary(), threading.Lock()
-    separator = SharedSeparator()
+    separator = SharedSeparator(cascade=cascade)
     # Isolated previews queue here rather than on the separator, so one the page gave up on
     # while it waited is dropped instead of separated.
     isolating = asyncio.Lock()
@@ -137,7 +161,8 @@ def create_app(home=None, host: str = "127.0.0.1") -> FastAPI:
         with open_index() as index:
             st = index.stats()
             return {**st, "home": str(index.home), "version": __version__, "stems": STEMS,
-                    "sorts": sorted(SORTS), "default_out": str(default_out())}
+                    "sorts": sorted(SORTS), "default_out": str(default_out()),
+                    "cuda": cuda_available(), "cascade": cascade}
 
     @app.get("/api/sections")
     def sections(only_: str | None = Query(None, alias="only"), no: str | None = None,
@@ -185,7 +210,10 @@ def create_app(home=None, host: str = "127.0.0.1") -> FastAPI:
         keep = parse_keep(keep)
         s = await run_in_threadpool(lookup, section_id)
         # Keyed by content, not track id, so a re-indexed track never serves a stale clip.
-        dest = clips / f"{s.key[:16]}_{s.first_bar}-{s.last_bar}{'_' + stems_name(keep) if keep else ''}.wav"
+        suffix = f"_{stems_name(keep)}" if keep else ""
+        if keep and cascade != "off":
+            suffix += f"_{cascade}"
+        dest = clips / f"{s.key[:16]}_{s.first_bar}-{s.last_bar}{suffix}.wav"
         if keep and not dest.exists():
             # Once the (empty) body is read, the next message is the disconnect. Waiting on it also
             # keeps the server reading the socket, so a dropped connection is seen while queued.
@@ -224,13 +252,15 @@ def create_app(home=None, host: str = "127.0.0.1") -> FastAPI:
                     picked.append(get_section(index, i))
                 except ValueError as e:  # re-indexed since the page listed it
                     failed.append({"id": i, "path": None, "error": str(e), "skipped": False})
-        try:
-            with export_lock:
-                results = export(picked, out, sp404=req.sp404, keep=keep, separator=separator)
-        except ValueError as e:
-            raise HTTPException(400, str(e)) from None
-        except OSError as e:
-            raise HTTPException(400, f"cannot write to {out}: {e}") from None
+        results = []
+        if picked:
+            try:
+                with export_lock:
+                    results = export(picked, out, sp404=req.sp404, keep=keep, separator=separator)
+            except ValueError as e:
+                raise HTTPException(400, str(e)) from None
+            except OSError as e:
+                raise HTTPException(400, f"cannot write to {out}: {e}") from None
         exported.update(r.path for r in results if r.path)
         return {"out": str(Path(out).resolve()),
                 "results": failed + [{"id": r.section.id, "path": r.path, "error": r.error,

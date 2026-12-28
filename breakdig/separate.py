@@ -414,7 +414,9 @@ class CascadeSeparator:
     def device(self) -> str:
         for stage in (self._fast_stage, self._roformer_stage, self._scnet_stage):
             if stage is not None and hasattr(stage, "device"):
-                return str(stage.device)
+                dev = str(stage.device)
+                if dev != "unloaded":
+                    return dev
         return "cpu"
 
     def _run_heavy_cascade(self, mix32: np.ndarray, sample_rate: int) -> tuple[dict[str, np.ndarray], list[str]]:
@@ -497,9 +499,16 @@ class CascadeSeparator:
             metadata={"overlap_ratio": overlap_ratio},
         )
 
-    def _separate_windowed(self, mix32: np.ndarray, sample_rate: int) -> SeparationResult:
+    def _separate_windowed(
+        self,
+        mix32: np.ndarray,
+        sample_rate: int,
+        *,
+        window_seconds: float | None = None,
+    ) -> SeparationResult:
         cfg = self.config
-        win_frames = max(1, round((cfg.window_seconds or 0.0) * sample_rate))
+        win_sec = cfg.window_seconds if window_seconds is None else window_seconds
+        win_frames = max(1, round((win_sec or 0.0) * sample_rate))
         if win_frames >= mix32.shape[0]:
             return self._separate_clip(mix32, sample_rate)
 
@@ -562,11 +571,18 @@ class CascadeSeparator:
             metadata={"windows": window_meta},
         )
 
-    def separate_array(self, audio: np.ndarray, sample_rate: int = SAMPLE_RATE) -> SeparationResult:
+    def separate_array(
+        self,
+        audio: np.ndarray,
+        sample_rate: int = SAMPLE_RATE,
+        *,
+        window_seconds: float | None = None,
+    ) -> SeparationResult:
         """Separate float32 audio array through the gated cascade and return SeparationResult."""
         mix32 = _as_2d_float32(audio)
-        if self.config.window_seconds is not None:
-            result = self._separate_windowed(mix32, sample_rate)
+        win_sec = self.config.window_seconds if window_seconds is None else float(window_seconds)
+        if win_sec is not None:
+            result = self._separate_windowed(mix32, sample_rate, window_seconds=win_sec)
         else:
             result = self._separate_clip(mix32, sample_rate)
         self.last_result = result
@@ -577,16 +593,8 @@ class CascadeSeparator:
         out_dir = os.path.abspath(out_dir)
         os.makedirs(out_dir, exist_ok=True)
         audio, sr = sf.read(wav_path, dtype="float32", always_2d=True)
-        if chunk_seconds is not None and self.config.window_seconds is None:
-            # Honor caller chunking without changing the stored config.
-            orig = self.config
-            self.config = CascadeConfig(**{**orig.__dict__, "window_seconds": float(chunk_seconds)})
-            try:
-                result = self.separate_array(audio, sr)
-            finally:
-                self.config = orig
-        else:
-            result = self.separate_array(audio, sr)
+        win_sec = float(chunk_seconds) if (chunk_seconds is not None and self.config.window_seconds is None) else None
+        result = self.separate_array(audio, sr, window_seconds=win_sec)
         found: dict[str, str] = {}
         for s in STEMS:
             p = os.path.join(out_dir, f"{s}.wav")
