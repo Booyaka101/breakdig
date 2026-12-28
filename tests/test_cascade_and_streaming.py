@@ -466,3 +466,36 @@ def test_cli_drill_auto_count_in_waltz_and_backwards_compat(capsys, tmp_path, fi
     expected = total_seconds(plan(32.0, 120.0, Ladder("80-100", (80, 100)), count_in=3, beats_per_bar=3))
     assert manifest["seconds"] == pytest.approx(expected, abs=0.1)
     assert separate.CascadeConfig(mode="auto").mode == "auto"
+
+
+def test_cascade_chunk_seconds_does_not_mutate_config_and_device_skips_unloaded(tmp_path):
+    truth = _synthetic_stems(seconds=2.0)
+    mix = sum(truth.values()).astype(np.float32)
+    wav = tmp_path / "in.wav"
+    sf.write(wav, mix, 44100, subtype="FLOAT")
+    fast = _InjectedFastStage(truth)
+    roformer = _InjectedRoFormerStage(truth["vocals"])
+    scnet = _InjectedSCNetStage(truth)
+    cfg = CascadeConfig(mode="auto", window_seconds=None)
+    sep = CascadeSeparator(config=cfg, fast_stage=fast, roformer_stage=roformer, scnet_stage=scnet)
+    sep.separate(str(wav), str(tmp_path / "out"), chunk_seconds=1.0)
+    assert sep.config is cfg and sep.config.window_seconds is None
+
+    unloaded = AudioSeparatorStage(tmp_path, "htdemucs_ft.yaml")
+    sep2 = CascadeSeparator(config=cfg, fast_stage=unloaded)
+    assert sep2.device == "cpu"
+
+
+def test_plan_rejects_non_finite_and_mp3_sink_abort_is_clean(tmp_path):
+    ladder = Ladder("80-100", (80, 100))
+    for bad_sec, bad_bpm in ((float("nan"), 120.0), (10.0, float("inf")), (10.0, float("nan"))):
+        with pytest.raises(ValueError):
+            plan(bad_sec, bad_bpm, ladder)
+    if needs_ffmpeg.args[0]:
+        return
+    sink = drill.Mp3Sink(tmp_path / "aborted.mp3", 2, 44100)
+    sink.write(np.zeros((4410, 2), dtype=np.float32))
+    sink.abort()
+    assert not (tmp_path / "aborted.mp3").exists()
+    assert not (tmp_path / "aborted.mp3.part").exists()
+    assert sink.enc.proc.stderr.closed

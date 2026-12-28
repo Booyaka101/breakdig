@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.1 (2026-12-28)
+
+- Wired `--cascade {off,auto,always}` into `breakdig ui` for isolated previews and exports,
+  with cascade-scoped clip cache keys so `off` and cascaded previews never collide.
+- Web UI improvements (`breakdig/web/static/index.html`, `breakdig/web/app.py`): added a
+  `Stop` button in the player dock that halts playback and aborts in-flight preview fetches,
+  added a CPU-mode status badge in the header when CUDA is unavailable (plus active cascade
+  mode in header stats), added `scope="col"` and `:focus-visible` focus rings, skipped
+  creating empty output directories when every requested export ID is stale, and made
+  `Origin` vs `Host` checking case-insensitive.
+- Hardening fixes: made `CascadeSeparator.separate(..., chunk_seconds=...)` thread-safe by
+  passing `window_seconds` instead of mutating `self.config`; skipped unloaded stages in
+  `CascadeSeparator.device`; kept `breakdig drill --count-in auto` table and JSON manifest
+  BPM aligned with the detected section meter; drained/closed `stderr` cleanly in
+  `Mp3Sink.abort()`; rejected non-finite or non-positive BPM values in `parse_bpm()`,
+  non-finite `cleaner_than` in `find()`, and non-finite inputs in `drill.plan()`; guarded
+  `add_cues()` against label count mismatches and 32-bit RIFF size overflow near 4 GiB.
+- Updated package author and license copyright holder to Christo Bosch (`LICENSE`,
+  `pyproject.toml`) and replaced the broken third-party `setup-ffmpeg@v3` CI action with
+  native Linux (`apt-get`) and Windows (`choco`) ffmpeg steps.
+
 ## 0.3.0 (2026-12-20)
 
 - Fast-pass gated Mel-Band RoFormer / SCNet XL multi-model separation cascade and 32-bit float

@@ -7,6 +7,7 @@ The 30 dB is the silence threshold; Demucs bleed often sits 20-30 dB down, so
 lowering it trades purity for more hits.
 """
 
+import math
 import unicodedata
 from dataclasses import asdict, dataclass, field
 
@@ -214,6 +215,8 @@ def parse_bpm(text: str | None) -> tuple[float, float] | None:
             lo = hi = float(text)
     except ValueError:
         raise ValueError(f"--bpm takes a number or a range like 85-100, got {text!r}") from None
+    if not (math.isfinite(lo) and math.isfinite(hi) and lo > 0 and hi > 0):
+        raise ValueError(f"--bpm takes positive numbers like 85-100, got {text!r}")
     if lo > hi:
         lo, hi = hi, lo
     # A single number means "about this tempo".
@@ -246,6 +249,8 @@ def find(index: Index, pattern: Pattern, min_bars: int = 2, bpm: tuple[float, fl
          cleaner_than: float | None = None) -> list[Section]:
     if not 1 <= silent_db <= 60:
         raise ValueError(f"--silence-db takes 1 to 60, got {silent_db:g}")
+    if cleaner_than is not None and not math.isfinite(cleaner_than):
+        raise ValueError(f"--cleaner-than takes a finite number in dB, got {cleaner_than!r}")
     tracks = index.ok_tracks()
     if text:
         tracks = search_tracks(tracks, text)

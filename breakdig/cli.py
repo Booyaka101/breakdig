@@ -12,7 +12,16 @@ from pathlib import Path
 
 from . import __version__, audio
 from .db import STEMS, Index, default_home
-from .query import SILENT_DB, SORTS, find, get_section, keep_from, parse_bpm, pattern_from, search_tracks
+from .query import (
+    SILENT_DB,
+    SORTS,
+    find,
+    get_section,
+    keep_from,
+    parse_bpm,
+    pattern_from,
+    search_tracks,
+)
 
 log = logging.getLogger("breakdig")
 
@@ -75,12 +84,11 @@ def _index_files(index, files, model=None, shifts=1, retry_failed=False, say=pri
 
     The shared core of `breakdig index` and `breakdig drill`. `say` prints the
     progress lines, so a `--json` run can keep its stdout parseable."""
+    import torch
     from tqdm import tqdm
 
-    from . import scan
     from .indexer import Abort, Indexer
 
-    import torch
     if not torch.cuda.is_available():
         print("warning: CUDA is not available, so separation runs on the CPU and is 10-30x slower.\n"
               "  For an NVIDIA GPU install the CUDA build of torch (cu126 for drivers older than 580):\n"
@@ -297,9 +305,21 @@ def cmd_drill(args):
 
     import numpy as np
 
-    from . import drill, scan
-    from .drill import (SWEET_SPOT_FLOOR, drill_name, free_path, mine, open_sink, origin_text,
-                        plan, plan_from_beats, render_streaming, separator_beep, total_seconds, wav_subtype)
+    from . import drill
+    from .drill import (
+        SWEET_SPOT_FLOOR,
+        drill_name,
+        free_path,
+        mine,
+        open_sink,
+        origin_text,
+        plan,
+        plan_from_beats,
+        render_streaming,
+        separator_beep,
+        total_seconds,
+        wav_subtype,
+    )
     from .export import load_separator
     from .isolate import isolate, stems_name
     from .query import get_section
@@ -390,11 +410,12 @@ def cmd_drill(args):
                     if args.bars:
                         raw_beats = raw_beats[(raw_beats >= start - 1e-4) & (raw_beats <= end + 1e-4)] - start
                         downbeats = downbeats[(downbeats >= start - 1e-4) & (downbeats <= end + 1e-4)] - start
-                    rungs, _meter = plan_from_beats(
+                    rungs, meter = plan_from_beats(
                         end - start, raw_beats, downbeats, ladder,
                         passes=args.passes, count_in=None, gap_bars=args.gap_bars,
                         default_bpm=bpm, align_downbeat=True,
                     )
+                    bpm = meter.bpm
                     effective_count_in = rungs[0].count_in_beats
                 else:
                     effective_count_in = args.count_in
@@ -533,7 +554,7 @@ def cmd_ui(args):
     # A browser cannot open the any-address itself, only this machine through it.
     shown = {"0.0.0.0": "127.0.0.1", "::": "::1"}.get(args.host, args.host)
     url = f"http://{f'[{shown}]' if ':' in shown else shown}:{args.port}"
-    app = create_app(args.home, host=args.host)
+    app = create_app(args.home, host=args.host, cascade=args.cascade)
     # Checked before the browser opens, or it would open on whatever already holds the port.
     try:
         with socket.create_server((args.host, args.port),
@@ -711,6 +732,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--host", default="127.0.0.1",
                    help="address to listen on; anything but this machine lets others on the network in")
     s.add_argument("--port", type=_port, default=8765, help="default 8765")
+    s.add_argument("--cascade", choices=["off", "auto", "always"], default="off",
+                   help="multi-model RoFormer/SCNet cascade mode for isolated previews and exports (default off)")
     s.add_argument("--no-browser", action="store_true", help="start the server without opening a browser tab")
     s.set_defaults(func=cmd_ui)
     return p

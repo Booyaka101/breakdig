@@ -208,8 +208,9 @@ def test_parse_bpm():
     assert parse_bpm("90") == (89.5, 90.5)
     assert parse_bpm("85-100") == (85.0, 100.0)
     assert parse_bpm("100-85") == (85.0, 100.0)
-    with pytest.raises(ValueError, match="--bpm"):
-        parse_bpm("fast")
+    for bad in ("fast", "0", "nan", "inf", "0-100", "85-inf"):
+        with pytest.raises(ValueError, match="--bpm"):
+            parse_bpm(bad)
 
 
 def test_section_id_and_dict():

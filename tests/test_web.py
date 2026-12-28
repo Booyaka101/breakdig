@@ -272,3 +272,47 @@ def test_each_new_clip_prunes_the_cache(client, cpu_indexer, monkeypatch):
 def test_silence_threshold_is_bounded(client):
     assert client.get("/api/sections", params={"silence_db": 20}).status_code == 200
     assert client.get("/api/sections", params={"silence_db": 0}).status_code == 422
+
+
+def test_stats_reports_cuda_and_cascade_and_ui_controls(cpu_indexer, fixture_audio, monkeypatch):
+    todo, _ = cpu_indexer.pending([str(fixture_audio["mix"])])
+    cpu_indexer.index_file(todo[0])
+    monkeypatch.setattr(web, "cuda_available", lambda: False)
+    c = TestClient(web.create_app(cpu_indexer.index.home, cascade="auto"), base_url="http://127.0.0.1:8765")
+    st = c.get("/api/stats").json()
+    assert st["cuda"] is False and st["cascade"] == "auto"
+    page = c.get("/").text
+    assert 'id="stop"' in page and 'id="cpu-warn"' in page and 'scope="col"' in page
+    # Origin check is case-insensitive on hostname.
+    assert c.get("/api/stats", headers={"origin": "http://127.0.0.1:8765", "host": "127.0.0.1:8765"}).status_code == 200
+    with pytest.raises(ValueError, match="cascade"):
+        web.create_app(cpu_indexer.index.home, cascade="invalid")
+
+
+def test_web_cascade_passes_mode_and_isolates_cache_key(cpu_indexer, fixture_audio, monkeypatch):
+    todo, _ = cpu_indexer.pending([str(fixture_audio["mix"])])
+    cpu_indexer.index_file(todo[0])
+    loaded = []
+
+    def fake_load(cascade="off"):
+        loaded.append(cascade)
+        return InputAsDrums()
+
+    monkeypatch.setattr(web, "load_separator", fake_load)
+    c_off = TestClient(web.create_app(cpu_indexer.index.home, cascade="off"), base_url="http://127.0.0.1:8765")
+    c_auto = TestClient(web.create_app(cpu_indexer.index.home, cascade="auto"), base_url="http://127.0.0.1:8765")
+    assert c_off.get("/api/clip/1:5-8.wav", params={"keep": "drums"}).status_code == 200
+    assert c_auto.get("/api/clip/1:5-8.wav", params={"keep": "drums"}).status_code == 200
+    assert loaded == ["off", "auto"]
+    clips_dir = cpu_indexer.index.home / "cache" / "clips"
+    names = {p.name for p in clips_dir.glob("*.wav")}
+    assert any(n.endswith("_drums.wav") for n in names)
+    assert any(n.endswith("_drums_auto.wav") for n in names)
+
+
+def test_stale_only_export_does_not_create_output_dir(client, tmp_path):
+    target = tmp_path / "never-created"
+    r = client.post("/api/export", json={"ids": ["999:1-2"], "out": str(target), "sp404": "mk2"})
+    assert r.status_code == 200
+    assert len(r.json()["results"]) == 1 and r.json()["results"][0]["error"]
+    assert not target.exists()

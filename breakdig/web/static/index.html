@@ -11,9 +11,11 @@
   * { box-sizing: border-box; }
   html { scroll-padding-top: 32px; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
-  header { display: flex; align-items: baseline; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
   header h1 { margin: 0; font-size: 18px; color: var(--accent); letter-spacing: .5px; }
   header .dim { font-size: 12px; }
+  .badge { font-size: 11px; padding: 2px 7px; border-radius: 3px; border: 1px solid var(--line); color: var(--accent); background: var(--panel); }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .dim { color: var(--dim); }
   form#filters { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
   fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -22,9 +24,10 @@
   input, select, button { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 5px 8px; }
   input[type=number] { width: 64px; }
   input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
-  button { cursor: pointer; }
+  button { cursor: pointer; min-height: 28px; }
   button.primary { background: var(--accent); color: #111; border-color: var(--accent); font-weight: 600; }
   button:disabled { opacity: .5; cursor: default; }
+  :where(button, input, select, th[data-sort]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .stems label { display: inline-flex; gap: 4px; align-items: center; }
   main { padding: 0 20px 150px; }
   #summary { padding: 10px 0; }
@@ -66,6 +69,7 @@
 <header>
   <h1>breakdig</h1>
   <span id="stats" class="dim"></span>
+  <span id="cpu-warn" class="badge" role="status" hidden title="Install the CUDA build of PyTorch for fast stem isolation.">CPU mode (keep previews run slow)</span>
 </header>
 
 <form id="filters">
@@ -113,15 +117,15 @@
   <div id="summary" class="dim" aria-live="polite"></div>
   <table id="results" hidden>
     <thead><tr>
-      <th><input type="checkbox" id="all" title="select all" aria-label="select all shown"></th>
-      <th></th>
-      <th data-sort="artist" tabindex="0">Track</th>
-      <th class="num" data-sort="bars" tabindex="0">Bars</th>
-      <th class="num">Start</th>
-      <th class="num">End</th>
-      <th class="num" data-sort="bpm" tabindex="0">BPM</th>
-      <th class="num" data-sort="clean" tabindex="0" title="Loudest unwanted stem minus the target, in dB. Lower is cleaner.">Clean dB</th>
-      <th title="Each stem per bar, top to bottom in the order of the stem boxes. Brighter is louder against the mix.">Stems</th>
+      <th scope="col"><input type="checkbox" id="all" title="select all" aria-label="select all shown"></th>
+      <th scope="col"><span class="visually-hidden">Play</span></th>
+      <th scope="col" data-sort="artist" tabindex="0">Track</th>
+      <th scope="col" class="num" data-sort="bars" tabindex="0">Bars</th>
+      <th scope="col" class="num">Start</th>
+      <th scope="col" class="num">End</th>
+      <th scope="col" class="num" data-sort="bpm" tabindex="0">BPM</th>
+      <th scope="col" class="num" data-sort="clean" tabindex="0" title="Loudest unwanted stem minus the target, in dB. Lower is cleaner.">Clean dB</th>
+      <th scope="col" title="Each stem per bar, top to bottom in the order of the stem boxes. Brighter is louder against the mix.">Stems</th>
     </tr></thead>
     <tbody></tbody>
   </table>
@@ -129,6 +133,7 @@
 </main>
 
 <div id="dock">
+  <button type="button" id="stop" disabled>Stop</button>
   <label class="row"><input type="checkbox" id="loop" checked> loop</label>
   <label class="row">volume <input type="range" id="volume" min="0" max="1" step="0.01" value="1"></label>
   <span id="now" class="dim" aria-live="polite">Space plays the selected row, arrow keys move.</span>
@@ -196,7 +201,9 @@ async function api(url, body) {
 async function loadStats() {
   const s = await api("/api/stats");
   const hours = (s.audio_seconds / 3600).toFixed(1);
-  $("#stats").textContent = `${s.ok} tracks, ${hours} h, ${s.bars} bars · ${s.home} · v${s.version}`;
+  const cascadeNote = s.cascade && s.cascade !== "off" ? ` · cascade ${s.cascade}` : "";
+  $("#stats").textContent = `${s.ok} tracks, ${hours} h, ${s.bars} bars · ${s.home} · v${s.version}${cascadeNote}`;
+  $("#cpu-warn").hidden = s.cuda !== false;
   $("#stems").replaceChildren(...s.stems.map(st =>
     el("label", {}, el("input", {type: "checkbox", value: st, checked: st === "drums"}), st)));
   let saved = null;
@@ -335,32 +342,35 @@ function showPlaying() {
     b.textContent = on ? "■" : "▶";
     b.ariaPressed = `${on}`;
   });
+  $("#stop").disabled = !source && !loading;
 }
 function stop() {
-  if (source) { source.onended = null; source.stop(); source = null; }
-  showPlaying();
-}
-// The previewed row is no longer listed, so nothing on the page could stop it.
-function unlisted() {
+  const wasLoading = !!loading;
   if (loading) {
     plays++;
     loading.abort();
     loading = null;
-    $("#now").textContent = HINT;
   }
+  if (source) { source.onended = null; source.stop(); source = null; }
+  if (wasLoading) $("#now").textContent = HINT;
+  showPlaying();
+}
+// The previewed row is no longer listed, so nothing on the page could stop it.
+function unlisted() {
   stop();
 }
 
 // An AudioBufferSourceNode loops without the gap an <audio loop> element leaves at the loop point.
 async function play(i) {
   if (i < 0 || i >= rows.length) return;
-  const s = rows[i], mine = ++plays;
+  const s = rows[i];
   document.querySelectorAll("tr.playing").forEach(r => r.classList.remove("playing"));
   const tr = document.querySelector(`tr[data-i="${i}"]`);
   tr.classList.add("playing");
   tr.scrollIntoView({block: "nearest"});
-  if (current === i && source) { stop(); return; }
+  if (current === i && (source || loading)) { stop(); return; }
   stop();
+  const mine = ++plays;
   current = i;
   shownId = s.id;
   const name = `${s.artist} - ${s.title}, bars ${s.first_bar}-${s.last_bar}`;
@@ -373,13 +383,15 @@ async function play(i) {
     gain.gain.value = +$("#volume").value;
     gain.connect(ctx.destination);
   }
-  if (loading) loading.abort();  // stepping through rows would otherwise fetch and decode every one
   const ours = loading = new AbortController();
+  showPlaying();
   let buf;
   try {
     buf = await clipBuffer(s.id, ours.signal);
   } catch (e) {
+    if (loading === ours) loading = null;
     if (mine === plays) $("#now").textContent = "Cannot play: " + e.message;
+    showPlaying();
     return;
   }
   if (mine !== plays) return;  // another row was picked while this one loaded
@@ -436,6 +448,7 @@ $("#export").addEventListener("click", async () => {
   countSelected();
 });
 
+$("#stop").addEventListener("click", stop);
 $("#clear").addEventListener("click", () => {
   picked.clear();
   document.querySelectorAll("#results input[type=checkbox]").forEach(i => { i.checked = false; });

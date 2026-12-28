@@ -177,7 +177,7 @@ class Indexer:
     def load_models(self) -> None:
         """Load both models now, so a bad model or setup stops the run before the first file."""
         try:
-            self.separator, self.beats
+            _ = (self.separator, self.beats)
         except Exception as e:
             raise Abort(f"cannot load the models: {type(e).__name__}: {e}") from e
 
@@ -340,7 +340,7 @@ class Indexer:
         info = sf.info(str(wav))
         duration = info.frames / info.samplerate
         extra = {"duration": duration, "sample_rate": probe.sample_rate, "channels": probe.channels}
-        hop = int(round(profile.HOP_SECONDS * SAMPLE_RATE))
+        hop = round(profile.HOP_SECONDS * SAMPLE_RATE)
 
         mix_env = profile.file_envelope(str(wav), hop)
         mix_db = profile.to_db(mix_env, gain_db)

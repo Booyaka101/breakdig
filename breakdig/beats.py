@@ -139,9 +139,9 @@ def refine(times: np.ndarray, mono: np.ndarray, sr: int, radius: float = 0.025) 
     rise = padded[3:] - padded[:-3]
     out = times.copy()
     fps = sr / hop
-    r = int(round(radius * fps))
+    r = round(radius * fps)
     for i, t in enumerate(times):
-        c = int(round(t * fps))
+        c = round(t * fps)
         lo, hi = max(0, c - r), min(n, c + r + 1)
         if hi - lo < 3:
             continue
