@@ -8,6 +8,7 @@ lowering it trades purity for more hits.
 """
 
 import math
+import os
 import unicodedata
 from dataclasses import asdict, dataclass, field
 
@@ -32,16 +33,27 @@ class Pattern:
 
     @property
     def name(self) -> str:
+        active_names = "+".join(s for s in STEMS if s in self.active)
+        silent_names = "+".join(s for s in STEMS if s in self.silent)
+        if self.active and self.silent and self.silent == frozenset(STEMS) - self.active:
+            return f"{active_names} only"
+        if self.active and self.silent:
+            return f"{active_names}, no {silent_names}"
         if self.active:
-            return "+".join(s for s in STEMS if s in self.active) + " only"
-        return "no " + "+".join(s for s in STEMS if s in self.silent)
+            return f"with {active_names}"
+        return f"no {silent_names}"
+
+
+def _valid_stems(stems, flag: str, allow_all: bool = False) -> frozenset:
+    stems = frozenset(stems)
+    if not stems or stems - set(STEMS) or (not allow_all and stems == set(STEMS)):
+        kind = "one or more" if allow_all else "one to three"
+        raise ValueError(f"{flag} takes {kind} of: {', '.join(STEMS)}")
+    return stems
 
 
 def _some_stems(stems, flag: str) -> frozenset:
-    stems = frozenset(stems)
-    if not stems or stems - set(STEMS) or stems == set(STEMS):
-        raise ValueError(f"{flag} takes one to three of: {', '.join(STEMS)}")
-    return stems
+    return _valid_stems(stems, flag, allow_all=False)
 
 
 def only(stems) -> Pattern:
@@ -51,6 +63,16 @@ def only(stems) -> Pattern:
 
 def without(stems) -> Pattern:
     return Pattern(frozenset(), _some_stems(stems, "--no"))
+
+
+def having(active, silent=frozenset()) -> Pattern:
+    active_set = _valid_stems(active, "--with", allow_all=True)
+    silent_set = _some_stems(silent, "--no") if silent else frozenset()
+    overlap = active_set & silent_set
+    if overlap:
+        names = ", ".join(s for s in STEMS if s in overlap)
+        raise ValueError(f"--with and --no cannot share stems: {names}")
+    return Pattern(active_set, silent_set)
 
 
 PRESETS = {
@@ -70,10 +92,15 @@ def keep_from(text: str | None) -> frozenset:
     return _some_stems(parse_stems(text), "--keep") if text else frozenset()
 
 
-def pattern_from(only_text: str | None = None, no_text: str | None = None) -> Pattern:
-    """The --only / --no filter as typed; drums only when neither is given."""
-    if only_text is not None and no_text is not None:
-        raise ValueError("use --only or --no, not both")
+def pattern_from(only_text: str | None = None, no_text: str | None = None,
+                 with_text: str | None = None) -> Pattern:
+    """The --only / --with / --no filter as typed; drums only when none is given."""
+    if only_text is not None and (no_text is not None or with_text is not None):
+        other = "--with" if with_text is not None else "--no"
+        raise ValueError(f"use --only or {other}, not both")
+    if with_text is not None:
+        silent = _some_stems(parse_stems(no_text), "--no") if no_text is not None else frozenset()
+        return having(parse_stems(with_text), silent)
     if no_text is not None:
         return without(parse_stems(no_text))
     return only(parse_stems("drums" if only_text is None else only_text))
@@ -100,11 +127,14 @@ def matches(pattern: Pattern, active: np.ndarray, silent: np.ndarray) -> np.ndar
     return ok & active[:, _cols(set(STEMS) - pattern.silent)].any(axis=1)
 
 
-def cleanliness(pattern: Pattern, levels: np.ndarray) -> np.ndarray:
+def cleanliness(pattern: Pattern, levels: np.ndarray) -> np.ndarray | None:
     """Per bar: loudest unwanted stem minus the target level. More negative is cleaner.
 
     The target is the quietest required stem, or for a --no pattern the
-    loudest of the stems that are allowed to play."""
+    loudest of the stems that are allowed to play. Returns None when no stem
+    must be silent."""
+    if not pattern.silent:
+        return None
     unwanted = levels[:, _cols(pattern.silent)].max(axis=1)
     if pattern.active:
         target = levels[:, _cols(pattern.active)].min(axis=1)
@@ -181,7 +211,8 @@ def sections_in_track(bars: np.ndarray, beats: np.ndarray, pattern: Pattern, min
     hit = matches(pattern, active, silent) & (length > typical / 2) & (length < typical * 2)
     score = cleanliness(pattern, levels)
     # A section is only as clean as its dirtiest bar.
-    return [_section(bars, beats, a, b, duration, chunk_seconds, track_id, float(score[a: b + 1].max()))
+    return [_section(bars, beats, a, b, duration, chunk_seconds, track_id,
+                     None if score is None else float(score[a: b + 1].max()))
             for a, b in runs(hit, min_bars)]
 
 
@@ -235,10 +266,22 @@ def search_tracks(tracks: list, text: str) -> list:
             if all(any(w in _fold(t[c] or "") for c in ("artist", "title", "album", "path")) for w in words)]
 
 
+def _clean_key(s: Section) -> float:
+    return math.inf if s.clean is None else s.clean
+
+
+def _bpm_matches(value: float | None, bpm: tuple[float, float], octave: bool) -> bool:
+    if value is None:
+        return False
+    lo, hi = bpm
+    candidates = (value, value * 2.0, value / 2.0) if octave else (value,)
+    return any(lo <= c <= hi for c in candidates)
+
+
 SORTS = {
-    "clean": lambda s: (s.clean, -s.bars),
-    "bars": lambda s: (-s.bars, s.clean),
-    "bpm": lambda s: (s.bpm if s.bpm is not None else 1e9, s.clean),
+    "clean": lambda s: (_clean_key(s), -s.bars, s.track_id, s.start),
+    "bars": lambda s: (-s.bars, _clean_key(s), s.track_id, s.start),
+    "bpm": lambda s: (s.bpm if s.bpm is not None else 1e9, _clean_key(s), s.track_id, s.start),
     "artist": lambda s: (s.artist.lower(), s.title.lower(), s.album.lower(), s.track_id, s.start),
 }
 
@@ -246,12 +289,18 @@ SORTS = {
 def find(index: Index, pattern: Pattern, min_bars: int = 2, bpm: tuple[float, float] | None = None,
          text: str | None = None, skip_seams: bool = False, sort: str = "clean",
          limit: int | None = None, silent_db: float = SILENT_DB,
-         cleaner_than: float | None = None) -> list[Section]:
+         cleaner_than: float | None = None, octave: bool = False,
+         existing_only: bool = False) -> list[Section]:
     if not 1 <= silent_db <= 60:
         raise ValueError(f"--silence-db takes 1 to 60, got {silent_db:g}")
-    if cleaner_than is not None and not math.isfinite(cleaner_than):
-        raise ValueError(f"--cleaner-than takes a finite number in dB, got {cleaner_than!r}")
+    if cleaner_than is not None:
+        if not math.isfinite(cleaner_than):
+            raise ValueError(f"--cleaner-than takes a finite number in dB, got {cleaner_than!r}")
+        if not pattern.silent:
+            raise ValueError("--cleaner-than needs unwanted stems (--only or --no)")
     tracks = index.ok_tracks()
+    if existing_only:
+        tracks = [t for t in tracks if os.path.exists(t["path"])]
     if text:
         tracks = search_tracks(tracks, text)
     if not tracks:
@@ -264,11 +313,11 @@ def find(index: Index, pattern: Pattern, min_bars: int = 2, bpm: tuple[float, fl
             continue
         for s in sections_in_track(bars, _beats(t), pattern, min_bars, t["duration"] or 0.0,
                                    t["chunk_seconds"], t["id"], silent_db):
-            if bpm and (s.bpm is None or not bpm[0] <= s.bpm <= bpm[1]):
+            if bpm and not _bpm_matches(s.bpm, bpm, octave):
                 continue
             if skip_seams and s.seam:
                 continue
-            if cleaner_than is not None and s.clean > cleaner_than:
+            if cleaner_than is not None and (s.clean is None or s.clean > cleaner_than):
                 continue
             found.append(_describe(s, t))
     found.sort(key=SORTS[sort])

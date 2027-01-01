@@ -90,7 +90,7 @@ def test_empty_index_with_failures_says_how_to_retry(capsys, tmp_path):
     assert "1 file(s) failed; see breakdig stats --failures" in out and "--retry-failed" in out
 
 
-@pytest.mark.parametrize("cmd", [["find"], ["stats"], ["export", "--out", "o"], ["ui", "--no-browser"]])
+@pytest.mark.parametrize("cmd", [["find"], ["prune"], ["stats"], ["export", "--out", "o"], ["ui", "--no-browser"]])
 def test_a_mistyped_home_is_not_an_empty_index(capsys, tmp_path, cmd):
     code, _, err = run(capsys, "--home", str(tmp_path / "typo"), *cmd)
     assert code != 0 and "there is no index at" in err and not (tmp_path / "typo").exists()
@@ -101,6 +101,10 @@ def test_a_mistyped_home_is_not_an_empty_index(capsys, tmp_path, cmd):
     (["find", "--only", "guitar"], "--only takes one to three of"),
     (["find", "--only", ""], "--only takes one to three of"),
     (["find", "--only", "drums", "--no", "bass"], "use --only or --no, not both"),
+    (["find", "--only", "drums", "--with", "bass"], "use --only or --with, not both"),
+    (["find", "--with", "drums", "--no", "drums"], "cannot share stems: drums"),
+    (["find", "--with", "drums", "--no", ""], "--no takes one to three"),
+    (["find", "--with", "drums", "--cleaner-than", "-20"], "--cleaner-than needs unwanted stems"),
     (["find", "--silence-db", "0"], "--silence-db takes 1 to 60"),
     (["find", "--limit", "0"], "must be 1 or more"),
     (["find", "--min-bars", "-1"], "must be 1 or more"),
@@ -221,3 +225,212 @@ def test_clock_rounds_before_splitting_minutes():
 def test_version(capsys):
     code, out, _ = run(capsys, "--version")
     assert code == 0 and out.strip() == f"breakdig {__version__}"
+
+
+def test_value_error_exits_with_code_2(capsys, tmp_path):
+    Index(tmp_path).close()
+    for argv in (
+        ["find", "--with", "drums", "--no", "drums"],
+        ["find", "--only", "drums", "--with", "bass"],
+    ):
+        code, _, err = run(capsys, "--home", str(tmp_path), *argv)
+        assert code == 2 and err.startswith("breakdig: ")
+
+
+def test_prune_dry_run_unplugged_and_profiles(capsys, tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    kept = tmp_path / "kept.wav"
+    deleted = tmp_path / "deleted.wav"
+    unplugged = "Z:/Unplugged/track.wav"
+    unplugged_copy = "Z:/Unplugged/copy.flac"
+    stale_copy = tmp_path / "stale_copy.flac"
+    kept.write_bytes(b"ok")
+
+    with Index(home) as index:
+        # Empty index exits 0.
+        code, out, _ = run(capsys, "--home", str(home), "prune")
+        assert code == 0 and "Removed 0 track(s)" in out
+
+        index.save({"key": "k_kept", "path": str(kept), "status": "ok"},
+                   [(0, 0.0, 2.0, -20.0, -70.0, -70.0, -70.0, -20.0)])
+        index.save({"key": "k_del", "path": str(deleted), "status": "ok"},
+                   [(0, 0.0, 2.0, -20.0, -70.0, -70.0, -70.0, -20.0)])
+        index.save({"key": "k_unp", "path": unplugged, "status": "ok"})
+        index.save_copy({"path": str(stale_copy), "key": "k_kept", "duration": 2.0, "size": 1, "mtime_ns": 1})
+        index.save_copy({"path": unplugged_copy, "key": "k_kept", "duration": 2.0, "size": 1, "mtime_ns": 1})
+        for k in ("k_kept", "k_del", "k_unp", "k_orphan"):
+            index.profile_path(k).write_bytes(b"npz")
+
+    from breakdig import db as db_module
+    real_root = db_module._root_present
+    monkeypatch.setattr(db_module, "_root_present", lambda p: False if p.startswith("Z:/") else real_root(p))
+
+    code, out, _ = run(capsys, "--home", str(home), "prune", "--dry-run", "--json")
+    assert code == 0
+    dry = json.loads(out)
+    assert dry["dry_run"] is True
+    assert dry["counts"] == {
+        "removed_tracks": 1,
+        "removed_copies": 1,
+        "removed_profiles": 2,
+        "skipped_unplugged": 2,
+    }
+    assert dry["removed_tracks"] == [str(deleted)]
+    assert dry["removed_copies"] == [str(stale_copy)]
+    assert set(dry["skipped_unplugged"]) == {unplugged, unplugged_copy}
+    # Nothing changed on dry-run.
+    with Index(home) as index:
+        assert index.stats()["ok"] == 3
+        assert index.profile_path("k_del").exists() and index.profile_path("k_orphan").exists()
+
+    code, out, _ = run(capsys, "--home", str(home), "prune")
+    assert code == 0
+    assert "Removed 1 track(s), 1 copy row(s), 2 profile(s)." in out
+    assert "Skipped 2 unplugged-drive entries" in out
+    with Index(home) as index:
+        assert {r["key"] for r in index.ok_tracks()} == {"k_kept", "k_unp"}
+        assert index.conn.execute("SELECT COUNT(*) FROM bars").fetchone()[0] == 1
+        assert index.copy_at(str(stale_copy)) is None
+        assert index.copy_at(unplugged_copy) is not None
+        assert index.profile_path("k_kept").exists() and index.profile_path("k_unp").exists()
+        assert not index.profile_path("k_del").exists() and not index.profile_path("k_orphan").exists()
+
+    code, out, _ = run(capsys, "--home", str(home), "prune", "--include-unplugged", "--json")
+    assert code == 0
+    final = json.loads(out)
+    assert final["counts"] == {
+        "removed_tracks": 1,
+        "removed_copies": 1,
+        "removed_profiles": 1,
+        "skipped_unplugged": 0,
+    }
+    with Index(home) as index:
+        assert {r["key"] for r in index.ok_tracks()} == {"k_kept"}
+        assert index.copy_at(unplugged_copy) is None
+        assert not index.profile_path("k_unp").exists()
+
+
+def test_model_and_cascade_forwarding(capsys, tmp_path, fixture_audio, stub_models, monkeypatch):
+    from breakdig import separate as separate_module
+    from breakdig.web import app as web_module
+
+    # load_separator passes model through for both single-model and cascade modes.
+    sep_calls, cascade_calls = [], []
+
+    class FakeSep:
+        def __init__(self, mdir, model=None, **kw):
+            sep_calls.append(model)
+
+    class FakeCascade:
+        def __init__(self, mdir, config=None, **kw):
+            cascade_calls.append((config.mode, config.fast_model))
+
+    monkeypatch.setattr(export_module, "Separator", FakeSep)
+    monkeypatch.setattr(export_module, "CascadeSeparator", FakeCascade)
+    export_module.load_separator(model="htdemucs.yaml")
+    export_module.load_separator(cascade="auto", model="htdemucs.yaml")
+    assert sep_calls == ["htdemucs.yaml"]
+    assert cascade_calls == [("auto", "htdemucs.yaml")]
+    assert separate_module.DEFAULT_MODEL
+
+    # Index fixture once, then verify export --model and drill --model/--cascade forwarding.
+    home = str(tmp_path / "home")
+    assert run(capsys, "--home", home, "index", str(fixture_audio["mix"]))[0] == 0
+    with Index(home) as index:
+        tid = index.ok_tracks()[0]["id"]
+
+    export_loads = []
+
+    def fake_export_load(cascade="off", model=None):
+        export_loads.append((cascade, model))
+        return InputAsDrums()
+
+    monkeypatch.setattr(export_module, "load_separator", fake_export_load)
+    code, _, err = run(capsys, "--home", home, "export", "--pick", f"{tid}:5-8",
+                       "--keep", "drums", "--model", "htdemucs.yaml", "--cascade", "auto",
+                       "--out", str(tmp_path / "out_exp"))
+    assert code == 0, err
+    assert export_loads == [("auto", "htdemucs.yaml")]
+
+    index_calls = []
+    real_index_files = cli._index_files
+
+    def spy_index_files(index, files, model=None, shifts=1, retry_failed=False, say=print, cascade="off"):
+        index_calls.append((model, cascade))
+        return real_index_files(index, files, model=model, shifts=shifts,
+                                retry_failed=retry_failed, say=say, cascade=cascade)
+
+    monkeypatch.setattr(cli, "_index_files", spy_index_files)
+    export_loads.clear()
+    code, _, err = run(capsys, "--home", home, "drill", str(fixture_audio["mix"]),
+                       "--keep", "drums", "--model", "htdemucs.yaml", "--cascade", "always",
+                       "--ladder", "80-100:20", "--out", str(tmp_path / "out_drill"))
+    assert code == 0, err
+    assert index_calls == [("htdemucs.yaml", "always")]
+    assert export_loads == [("always", "htdemucs.yaml")]
+
+    ui_calls = []
+
+    def fake_create_app(home_arg, host="127.0.0.1", cascade="off", model=None):
+        ui_calls.append((host, cascade, model))
+        return object()
+
+    monkeypatch.setattr(web_module, "create_app", fake_create_app)
+    monkeypatch.setattr(socket, "create_server", lambda *a, **kw: contextlib.nullcontext())
+    monkeypatch.setattr(uvicorn, "run", lambda *a, **kw: None)
+    code, _, err = run(capsys, "--home", home, "ui", "--model", "htdemucs.yaml",
+                       "--cascade", "auto", "--no-browser")
+    assert code == 0, err
+    assert ui_calls == [("127.0.0.1", "auto", "htdemucs.yaml")]
+
+
+def test_cli_find_with_octave_and_existing_only(capsys, tmp_path):
+    home = tmp_path / "home"
+    kept = tmp_path / "kept.wav"
+    kept.write_bytes(b"audio")
+    gone = tmp_path / "gone.wav"
+    combo = [-20.0, -22.0, -62.0, -24.0]
+    full = [-20.0, -22.0, -18.0, -24.0]
+
+    def mk_bars(rows, sec):
+        mix_vals = [10 * __import__("math").log10(sum(10 ** (v / 10) for v in r)) for r in rows]
+        return [(i, i * sec, (i + 1) * sec, *r, m) for i, (r, m) in enumerate(zip(rows, mix_vals))]
+
+    import numpy as np
+    with Index(home) as index:
+        beats_180 = np.arange(8 * 4 + 1) * (60.0 / 180.0)
+        index.save({
+            "key": "k1", "path": str(kept), "artist": "Break", "title": "Fast", "album": "",
+            "duration": 32 * 60.0 / 180.0, "bpm": 180.0, "status": "ok",
+            "beats": beats_180.astype(np.float64).tobytes(),
+        }, mk_bars([full] * 4 + [combo] * 4, 4 * 60.0 / 180.0))
+        beats_90 = np.arange(4 * 4 + 1) * (60.0 / 90.0)
+        index.save({
+            "key": "k2", "path": str(gone), "artist": "Break", "title": "Missing", "album": "",
+            "duration": 16 * 60.0 / 90.0, "bpm": 90.0, "status": "ok",
+            "beats": beats_90.astype(np.float64).tobytes(),
+        }, mk_bars([combo] * 4, 4 * 60.0 / 90.0))
+
+    code, out, _ = run(capsys, "--home", str(home), "find", "--with", "drums", "--no", "vocals",
+                       "--bpm", "85-100", "--octave", "--json")
+    assert code == 0
+    hits = json.loads(out)
+    assert {h["title"] for h in hits} == {"Fast", "Missing"}
+
+    code, out, _ = run(capsys, "--home", str(home), "find", "--with", "drums", "--no", "vocals",
+                       "--bpm", "85-100", "--octave", "--existing-only", "--json")
+    assert code == 0
+    (only_live,) = json.loads(out)
+    assert only_live["id"] == "1:5-8" and only_live["bpm"] == pytest.approx(180.0)
+    assert only_live["clean"] == pytest.approx(-42.0)
+
+    code, out, _ = run(capsys, "--home", str(home), "find", "--with", "drums", "--no", "vocals",
+                       "--bpm", "85-100", "--existing-only", "--json")
+    assert code == 0 and json.loads(out) == []
+
+    code, out, _ = run(capsys, "--home", str(home), "find", "--with", "drums")
+    assert code == 0 and "-" in out
+
+    kept.unlink()
+    code, out, _ = run(capsys, "--home", str(home), "find", "--existing-only")
+    assert code == 0 and "No indexed track files exist on disk." in out

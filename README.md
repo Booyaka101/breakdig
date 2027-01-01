@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="#quick-start"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/btn-1-dark.svg"><source media="(prefers-color-scheme: light)" srcset=".github/assets/btn-1-light.svg"><img alt="Quick Start" src=".github/assets/btn-1-light.svg" height="34"></picture></a>&nbsp;
-  <a href="https://github.com/Booyaka101/breakdig/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/btn-2-dark.svg"><source media="(prefers-color-scheme: light)" srcset=".github/assets/btn-2-light.svg"><img alt="Release v0.3.1" src=".github/assets/btn-2-light.svg" height="34"></picture></a>&nbsp;
+  <a href="https://github.com/Booyaka101/breakdig/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/btn-2-dark.svg"><source media="(prefers-color-scheme: light)" srcset=".github/assets/btn-2-light.svg"><img alt="Release v0.4.0" src=".github/assets/btn-2-light.svg" height="34"></picture></a>&nbsp;
   <a href="https://pypi.org/project/breakdig/"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/btn-3-dark.svg"><source media="(prefers-color-scheme: light)" srcset=".github/assets/btn-3-light.svg"><img alt="PyPI Package" src=".github/assets/btn-3-light.svg" height="34"></picture></a>
 </p>
 
@@ -70,7 +70,7 @@ winget install Python.Python.3.11
 winget install Gyan.FFmpeg
 ```
 
-**Windows zip (simplest):** download `breakdig-0.3.1-windows.zip` from the [GitHub release](https://github.com/Booyaka101/breakdig/releases/latest), unzip it somewhere permanent, and run `install.bat`. It creates a virtual environment next to itself, installs breakdig into it, and swaps in the CUDA build of PyTorch if `nvidia-smi` is present. It prints the full path to `breakdig.bat` to use afterwards; add the folder to PATH to type just `breakdig`.
+**Windows zip (simplest):** download `breakdig-0.4.0-windows.zip` from the [GitHub release](https://github.com/Booyaka101/breakdig/releases/latest), unzip it somewhere permanent, and run `install.bat`. It creates a virtual environment next to itself, installs breakdig into it, and swaps in the CUDA build of PyTorch if `nvidia-smi` is present. It prints the full path to `breakdig.bat` to use afterwards; add the folder to PATH to type just `breakdig`.
 
 **Or with pip:**
 
@@ -174,10 +174,14 @@ What you can search for (`drums`, `bass`, `vocals`, `other`):
 | Bass and drums | `--only bass,drums` |
 | Anything without drums | `--no drums` |
 | Instrumentals | `--no vocals` |
+| Drums playing, no vocals | `--with drums --no vocals` |
+| Drums playing (any other stems) | `--with drums` |
 
-Other filters: `--min-bars N` (default `2`), `--bpm 90` or `--bpm 85-100`, `--search "words"` (every word must appear in artist, title, album or path), `--cleaner-than -25`, `--sort clean|bars|bpm|artist`, `--limit N`, `--skip-seams`, and `--json` for scripting.
+Other filters: `--min-bars N` (default `2`), `--bpm 90` or `--bpm 85-100`, `--octave` (also match half-time and double-time detections from `beat_this`), `--search "words"` (every word must appear in artist, title, album or path), `--cleaner-than -25`, `--sort clean|bars|bpm|artist`, `--limit N`, `--skip-seams`, `--existing-only`, and `--json` for scripting.
 
-`index`, `export`, `drill`, and `ui` also accept `--cascade {off,auto,always}` (default `off`) for an opt-in multi-model Mel-Band RoFormer and SCNet XL separation cascade with exact float32 residual recovery when dense or bleeding mixes need extra isolation.
+Run `breakdig prune [--dry-run] [--include-unplugged] [--json]` to drop deleted tracks, stale copy rows, and orphaned `.npz` profiles while keeping entries on unplugged drives.
+
+`index`, `export`, `drill`, and `ui` also accept `--model MODEL` and `--cascade {off,auto,always}` (default `off`) for an opt-in multi-model Mel-Band RoFormer and SCNet XL separation cascade with exact float32 residual recovery when dense or bleeding mixes need extra isolation.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/divider-dark.svg">
@@ -200,7 +204,7 @@ Other filters: `--min-bars N` (default `2`), `--bpm 90` or `--bpm 85-100`, `--se
 
 Ticked rows stay ticked when you sort or search again, so one export can collect sections from several searches; an export unticks what it handled. Filters, volume and loop setting are remembered. When PyTorch is running without CUDA, the header shows a CPU-mode notice so you know upfront why `keep` previews take longer.
 
-`--port` picks another port, `--cascade {off,auto,always}` enables the RoFormer/SCNet cascade for isolated previews and exports, and `--no-browser` skips opening a tab. Previews are cached in the index folder, up to about 500 MB, oldest removed first. It listens only on localhost; `--host 0.0.0.0` works with a warning, because anyone who can reach the port can browse your index and write exports anywhere you can.
+`--port` picks another port, `--model` picks a separation model, `--cascade {off,auto,always}` enables the RoFormer/SCNet cascade for isolated previews and exports, and `--no-browser` skips opening a tab. Previews are cached in the index folder, up to about 500 MB, oldest removed first. It listens only on localhost; `--host 0.0.0.0` works with a warning, because anyone who can reach the port can browse your index and write exports anywhere you can.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/divider-dark.svg">
@@ -295,6 +299,7 @@ ID          ARTIST - TITLE                               BARS     START       EN
 | `--gap-bars N` | Bars of silence after each rung (default `1`) |
 | `--bars A-B` | Drill bars `A` to `B` from the beat grid instead of the whole song, e.g. `--bars 9-16` |
 | `--keep STEMS` / `--drop STEMS` | Drill only some stems, e.g. `--drop vocals` to practice with the band; needs a GPU and about one separation per song |
+| `--model MODEL` | Separation model file for indexing and `--keep`/`--drop` (default `htdemucs_ft.yaml`) |
 | `--cascade {off,auto,always}` | Multi-model RoFormer/SCNet cascade mode for `--keep`/`--drop` (default `off`) |
 | `--format mp3\|wav` | `mp3` at 192 kbps CBR (44.1 kHz) or `wav` at source rate (default `mp3`) |
 | `--combined` | One file for the whole setlist instead of one per song, songs separated by two 880 Hz beeps |
@@ -352,7 +357,7 @@ Re-exporting into the same SP-404 folder skips existing sections and numbers new
 | --- | --- | --- |
 | `--home` or `BREAKDIG_HOME` | `%LOCALAPPDATA%\breakdig` | Index folder: `index.sqlite`, per-track profiles, `index.log`, UI clip cache |
 | `BREAKDIG_MODELS` | `%LOCALAPPDATA%\breakdig\models` | Separation models, shared by every index |
-| `index --model` | `htdemucs_ft.yaml` | Any `audio-separator` Demucs model |
+| `index --model` | `htdemucs_ft.yaml` | Any `audio-separator` Demucs model (also accepted on `export`, `drill`, and `ui`) |
 | `index --cascade` | `off` | `off`, `auto`, or `always` for the Mel-Band RoFormer / SCNet XL cascade (also on `export`, `drill`, and `ui`) |
 | `index --shifts` | `1` | Demucs random shifts; `2` is slightly cleaner and twice as slow |
 | `index --retry-failed` | off | Try files that failed last time again |
@@ -401,10 +406,10 @@ Releasing:
 ```powershell
 python -m build
 python packaging\make_windows_zip.py
-twine upload dist\breakdig-0.3.1-py3-none-any.whl dist\breakdig-0.3.1.tar.gz
+twine upload dist\breakdig-0.4.0-py3-none-any.whl dist\breakdig-0.4.0.tar.gz
 ```
 
-`make_windows_zip.py` writes `dist\breakdig-0.3.1-windows.zip` for the GitHub release. See [CHANGELOG.md](CHANGELOG.md) for release notes.
+`make_windows_zip.py` writes `dist\breakdig-0.4.0-windows.zip` for the GitHub release. See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 Additional UI captures: [docs/drums-only.png](docs/drums-only.png), [docs/playing.png](docs/playing.png), and [docs/vocals-only.png](docs/vocals-only.png).
 

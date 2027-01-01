@@ -51,6 +51,9 @@ def test_sections(client):
 @pytest.mark.parametrize("params, message", [
     ({"only": ""}, "--only takes one to three of"),
     ({"only": "drums", "no": "bass"}, "not both"),
+    ({"only": "drums", "with": "bass"}, "not both"),
+    ({"with": "drums", "no": "drums"}, "cannot share stems: drums"),
+    ({"with": "drums", "cleaner_than": -20}, "--cleaner-than needs unwanted stems"),
     ({"bpm": "fast"}, "BPM takes a number or a range"),
     ({"sort": "loudness"}, "sort must be one of"),
 ])
@@ -316,3 +319,43 @@ def test_stale_only_export_does_not_create_output_dir(client, tmp_path):
     assert r.status_code == 200
     assert len(r.json()["results"]) == 1 and r.json()["results"][0]["error"]
     assert not target.exists()
+
+
+def test_sections_with_octave_and_existing_only(client, cpu_indexer):
+    # Fixture is 120 BPM with drums solo on bars 5-8.
+    r = client.get("/api/sections", params={"with": "drums", "bpm": "58-62", "octave": "true"}).json()
+    assert r["pattern"] == "with drums" and r["total"] == 1
+    assert r["sections"][0]["clean"] is None
+    assert client.get("/api/sections", params={"with": "drums", "bpm": "58-62"}).json()["total"] == 0
+
+    r_combo = client.get("/api/sections", params={"with": "drums", "no": "vocals", "sort": "clean"}).json()
+    assert r_combo["pattern"] == "drums, no vocals" and r_combo["total"] == 1
+    assert r_combo["sections"][0]["clean"] is not None
+
+    page = client.get("/").text
+    assert 'value="with"' in page and 'id="octave"' in page and 'id="existing_only"' in page
+    assert 'id="with-no-wrap"' in page and 's.clean === null ? "-"' in page
+
+    tid = cpu_indexer.index.ok_tracks()[0]["id"]
+    cpu_indexer.index.update(tid, path="Z:/missing/fixture.wav")
+    assert client.get("/api/sections", params={"only": "drums"}).json()["total"] == 1
+    assert client.get("/api/sections", params={"only": "drums", "existing_only": "true"}).json()["total"] == 0
+
+
+def test_web_model_forwarding_and_cache_key(cpu_indexer, fixture_audio, monkeypatch):
+    todo, _ = cpu_indexer.pending([str(fixture_audio["mix"])])
+    cpu_indexer.index_file(todo[0])
+    loaded = []
+
+    def fake_load(cascade="off", model=None):
+        loaded.append((cascade, model))
+        return InputAsDrums()
+
+    monkeypatch.setattr(web, "load_separator", fake_load)
+    c = TestClient(web.create_app(cpu_indexer.index.home, cascade="auto", model="htdemucs_6s.yaml"),
+                   base_url="http://127.0.0.1:8765")
+    assert c.get("/api/stats").json()["model"] == "htdemucs_6s.yaml"
+    assert c.get("/api/clip/1:5-8.wav", params={"keep": "drums"}).status_code == 200
+    assert loaded == [("auto", "htdemucs_6s.yaml")]
+    names = {p.name for p in (cpu_indexer.index.home / "cache" / "clips").glob("*.wav")}
+    assert any(n.endswith("_drums_auto_htdemucs_6s.wav") for n in names)
