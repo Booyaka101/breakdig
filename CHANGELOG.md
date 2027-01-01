@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.4.0 (2027-01-01)
+
+- Added `breakdig prune [--dry-run] [--include-unplugged] [--json]` (`Index.prune()` in
+  `breakdig/db.py`) to remove missing track rows (cascading bars), stale `copies` rows, and
+  orphaned `.npz` profiles while preserving unplugged external drives unless
+  `--include-unplugged` is passed. Shared `_root_present()` with `indexer._gone()`, and extended
+  `Index.sweep_profiles()` with `exclude_keys` and `dry_run`.
+- Added `--existing-only` on `find`, `export`, and `GET /api/sections` (plus an `existing only`
+  checkbox in the web UI) to skip indexed tracks whose source file is currently missing. Empty
+  `--existing-only` CLI results now point to `breakdig prune` or reconnecting the drive.
+- Added `--octave` half/double-time BPM matching on `find`, `export`, and `GET /api/sections`
+  (plus a `±2x BPM` checkbox in the web UI) so `--bpm 85-100` matches `beat_this` detections at
+  half time (45 BPM) and double time (180 BPM).
+- Added composable `--with STEMS` queries (`having()` and extended `pattern_from()`) that can
+  be used alone or combined with disjoint `--no STEMS`, such as `--with drums --no vocals`, in
+  CLI and Web UI (`with` mode with an optional `And without` row). Guarded empty
+  `pattern.silent` in `cleanliness()`, `SORTS`, and the UI table (`-` for null Clean dB),
+  raised a clear `ValueError` for `--cleaner-than` without unwanted stems, and exited with
+  code 2 on invalid CLI arguments (`ValueError`).
+- Propagated optional `--model` into `export.load_separator()`, `export.export()`,
+  `SharedSeparator`, `create_app()`, and the `export`, `drill`, and `ui` commands (with
+  model-scoped preview cache keys and header status display in the web UI). Fixed `cmd_drill`
+  to forward both `model=args.model` and `cascade=args.cascade` into `_index_files()`.
+
 ## 0.3.1 (2026-12-28)
 
 - Wired `--cascade {off,auto,always}` into `breakdig ui` for isolated previews and exports,
