@@ -2,7 +2,7 @@
   "title": "breakdig",
   "repo_slug": "breakdig",
   "category": "AUDIO / SAMPLING",
-  "meta_right": "v0.3.1 · PYTHON 3.11 · MIT",
+  "meta_right": "v0.4.0 · PYTHON 3.11 · MIT",
   "tagline": "Find bar-exact drum breaks and acapellas locally, export SP-404 loops, and render tempo drills.",
   "schematic": "radar",
   "status": "ok",
@@ -14,7 +14,7 @@
   ],
   "buttons": [
     {"label": "QUICK START", "primary": true},
-    {"label": "RELEASE V0.3.1"},
+    {"label": "RELEASE V0.4.0"},
     {"label": "PYPI PACKAGE"}
   ],
   "pipeline": [
