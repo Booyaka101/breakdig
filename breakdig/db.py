@@ -55,12 +55,18 @@ CREATE TABLE IF NOT EXISTS copies (
 """
 
 
-def _unlink(path: Path) -> None:
+def _unlink(path: Path) -> bool:
     # A profile is only used to spot duplicates, and another program may have it open.
     try:
         path.unlink(missing_ok=True)
+        return True
     except OSError:
-        pass
+        return False
+
+
+def _root_present(path: str) -> bool:
+    """Whether the drive or filesystem root containing path exists."""
+    return os.path.exists(os.path.splitdrive(path)[0] + os.sep)
 
 
 def _copy(src: Path, dst: Path) -> None:
@@ -164,12 +170,69 @@ class Index:
             self.conn.execute("DELETE FROM tracks WHERE key = ?", (key,))
         _unlink(self.profile_path(key))
 
-    def sweep_profiles(self):
-        """Delete profiles that no track has, left by an interrupted run or a file that was open."""
+    def sweep_profiles(self, *, exclude_keys: set[str] | None = None, dry_run: bool = False) -> list[str]:
+        """Delete profiles that no track has (or whose key is in exclude_keys), returning their paths."""
         keys = {r[0] for r in self.conn.execute("SELECT key FROM tracks")}
-        for p in self.profiles.glob("*.npz"):
+        if exclude_keys:
+            keys -= exclude_keys
+        removed = []
+        for p in sorted(self.profiles.glob("*.npz")):
             if p.stem not in keys:
-                _unlink(p)
+                if dry_run or _unlink(p):
+                    removed.append(str(p))
+        return removed
+
+    def prune(self, dry_run: bool = False, include_unplugged: bool = False) -> dict:
+        """Remove missing tracks (cascading bars), stale copy rows, and orphaned profiles.
+
+        Paths whose drive root is unreachable are skipped unless include_unplugged is True.
+        """
+        drop_ids: list[int] = []
+        drop_keys: set[str] = set()
+        removed_tracks: list[str] = []
+        removed_copies: list[str] = []
+        skipped_unplugged: list[str] = []
+
+        for table, select in (("tracks", "SELECT id, key, path FROM tracks ORDER BY id"),
+                              ("copies", "SELECT path FROM copies ORDER BY path")):
+            for row in self.conn.execute(select):
+                path = row["path"]
+                if os.path.exists(path):
+                    continue
+                if not include_unplugged and not _root_present(path):
+                    skipped_unplugged.append(path)
+                    continue
+                if table == "tracks":
+                    drop_ids.append(row["id"])
+                    drop_keys.add(row["key"])
+                    removed_tracks.append(path)
+                else:
+                    removed_copies.append(path)
+
+        if dry_run:
+            removed_profiles = self.sweep_profiles(exclude_keys=drop_keys, dry_run=True)
+        else:
+            if drop_ids or removed_copies:
+                with self.conn:
+                    if drop_ids:
+                        self.conn.executemany("DELETE FROM tracks WHERE id = ?", [(i,) for i in drop_ids])
+                    if removed_copies:
+                        self.conn.executemany("DELETE FROM copies WHERE path = ?", [(p,) for p in removed_copies])
+            removed_profiles = self.sweep_profiles(dry_run=False)
+
+        return {
+            "dry_run": dry_run,
+            "removed_tracks": removed_tracks,
+            "removed_copies": removed_copies,
+            "removed_profiles": removed_profiles,
+            "skipped_unplugged": skipped_unplugged,
+            "counts": {
+                "removed_tracks": len(removed_tracks),
+                "removed_copies": len(removed_copies),
+                "removed_profiles": len(removed_profiles),
+                "skipped_unplugged": len(skipped_unplugged),
+            },
+        }
 
     def save(self, track: dict, bars: list[tuple] = ()) -> int:
         """Insert or replace a track and its bars in one transaction.

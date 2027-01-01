@@ -3,6 +3,7 @@
 import asyncio
 import functools
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -18,7 +19,7 @@ from starlette.requests import ClientDisconnect
 
 from .. import __version__, audio
 from ..db import STEMS, Index
-from ..export import cut, export, exported_as, load_separator, write_wav
+from ..export import _call_load_separator, cut, export, exported_as, load_separator, write_wav
 from ..isolate import stems_name
 from ..query import (
     SILENT_DB,
@@ -102,18 +103,20 @@ def cuda_available() -> bool:
 class SharedSeparator:
     """Loaded on first use, and separating one section at a time so two cannot fill the GPU."""
 
-    def __init__(self, cascade: str = "off"):
+    def __init__(self, cascade: str = "off", model: str | None = None):
         self._cascade = cascade
+        self._model = model
         self._sep, self._lock = None, threading.Lock()
 
     def separate(self, *args, **kwargs):
         with self._lock:
             if self._sep is None:
-                self._sep = load_separator(self._cascade) if self._cascade != "off" else load_separator()
+                self._sep = _call_load_separator(load_separator, self._cascade, self._model)
             return self._sep.separate(*args, **kwargs)
 
 
-def create_app(home=None, host: str = "127.0.0.1", cascade: str = "off") -> FastAPI:
+def create_app(home=None, host: str = "127.0.0.1", cascade: str = "off",
+               model: str | None = None) -> FastAPI:
     if cascade not in ("off", "auto", "always"):
         raise ValueError(f"cascade must be 'off', 'auto', or 'always', got {cascade!r}")
     app = FastAPI(title="breakdig", version=__version__, docs_url=None, redoc_url=None)
@@ -140,7 +143,7 @@ def create_app(home=None, host: str = "127.0.0.1", cascade: str = "off") -> Fast
     export_lock = threading.Lock()
     # Two requests for one uncached clip would write the same file; other clips need not wait.
     clip_locks, clip_locks_guard = weakref.WeakValueDictionary(), threading.Lock()
-    separator = SharedSeparator(cascade=cascade)
+    separator = SharedSeparator(cascade=cascade, model=model)
     # Isolated previews queue here rather than on the separator, so one the page gave up on
     # while it waited is dropped instead of separated.
     isolating = asyncio.Lock()
@@ -162,24 +165,28 @@ def create_app(home=None, host: str = "127.0.0.1", cascade: str = "off") -> Fast
             st = index.stats()
             return {**st, "home": str(index.home), "version": __version__, "stems": STEMS,
                     "sorts": sorted(SORTS), "default_out": str(default_out()),
-                    "cuda": cuda_available(), "cascade": cascade}
+                    "cuda": cuda_available(), "cascade": cascade, "model": model}
 
     @app.get("/api/sections")
     def sections(only_: str | None = Query(None, alias="only"), no: str | None = None,
-                 min_bars: int = Query(2, ge=1), bpm: str | None = None, search: str | None = None,
-                 skip_seams: bool = False, sort: str = "clean", limit: int = Query(500, ge=1),
+                 with_: str | None = Query(None, alias="with"),
+                 min_bars: int = Query(2, ge=1), bpm: str | None = None, octave: bool = False,
+                 search: str | None = None, skip_seams: bool = False,
+                 existing_only: bool = False, sort: str = "clean",
+                 limit: int = Query(500, ge=1),
                  silence_db: float = Query(SILENT_DB, ge=1, le=60), cleaner_than: float | None = None):
         if sort not in SORTS:
             raise HTTPException(400, f"sort must be one of {', '.join(sorted(SORTS))}")
         try:
-            pattern = pattern_from(only_, no)
+            pattern = pattern_from(only_, no, with_)
             bpm_range = parse_bpm(bpm)
+            with open_index() as index:
+                found = find(index, pattern, min_bars=min_bars, bpm=bpm_range, octave=octave,
+                             text=search, skip_seams=skip_seams, existing_only=existing_only,
+                             sort=sort, silent_db=silence_db, cleaner_than=cleaner_than)
+                no_track = not found and bool(search) and not search_tracks(index.ok_tracks(), search)
         except ValueError as e:
             raise HTTPException(400, str(e).replace("--bpm", "BPM")) from None
-        with open_index() as index:
-            found = find(index, pattern, min_bars=min_bars, bpm=bpm_range, text=search,
-                         skip_seams=skip_seams, sort=sort, silent_db=silence_db, cleaner_than=cleaner_than)
-            no_track = not found and bool(search) and not search_tracks(index.ok_tracks(), search)
         return {"pattern": pattern.name, "total": len(found), "no_track_matches": no_track,
                 "sections": [s.to_dict() for s in found[:limit]]}
 
@@ -213,6 +220,9 @@ def create_app(home=None, host: str = "127.0.0.1", cascade: str = "off") -> Fast
         suffix = f"_{stems_name(keep)}" if keep else ""
         if keep and cascade != "off":
             suffix += f"_{cascade}"
+        if keep and model:
+            model_tag = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(model).stem).strip("._-") or "model"
+            suffix += f"_{model_tag}"
         dest = clips / f"{s.key[:16]}_{s.first_bar}-{s.last_bar}{suffix}.wav"
         if keep and not dest.exists():
             # Once the (empty) body is read, the next message is the disconnect. Waiting on it also

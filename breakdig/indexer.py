@@ -16,7 +16,7 @@ import soundfile as sf
 
 from . import audio, profile, scan
 from .beats import MIN_DOWNBEATS, BeatTracker
-from .db import STEMS, Index, model_dir
+from .db import STEMS, Index, _root_present, model_dir
 from .separate import (
     CHUNK_SECONDS,
     DEFAULT_MODEL,
@@ -99,7 +99,7 @@ def _abort_if_model_damaged(e: Exception) -> None:
 
 def _gone(path: str) -> bool:
     """Whether a file was deleted, as opposed to being on a drive that is not plugged in."""
-    return not os.path.exists(path) and os.path.exists(os.path.splitdrive(path)[0] + os.sep)
+    return not os.path.exists(path) and _root_present(path)
 
 
 def _lossy(path: str) -> bool:

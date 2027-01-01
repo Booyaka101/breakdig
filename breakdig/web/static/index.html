@@ -76,12 +76,17 @@
   <fieldset>
     <legend>Stems</legend>
     <div class="row">
-      <select id="mode" aria-label="stems mode" title="Only: these stems play and the rest are silent. Without: these stems are silent.">
+      <select id="mode" aria-label="stems mode" title="Only: these stems play and the rest are silent. Without: these stems are silent. With: these stems play and others may too.">
         <option value="only">only</option>
+        <option value="with">with</option>
         <option value="no">without</option>
       </select>
       <span class="stems" id="stems"></span>
     </div>
+  </fieldset>
+  <fieldset id="with-no-wrap" hidden>
+    <legend>And without</legend>
+    <span class="stems" id="no_stems"></span>
   </fieldset>
   <fieldset>
     <label class="cap" for="min_bars">Min bars</label>
@@ -97,7 +102,10 @@
   </fieldset>
   <fieldset>
     <label class="cap" for="bpm">BPM</label>
-    <input id="bpm" placeholder="90 or 85-100" size="11">
+    <div class="row">
+      <input id="bpm" placeholder="90 or 85-100" size="11">
+      <label class="row" title="Also match half-time and double-time BPM detections"><input id="octave" type="checkbox"> ±2x BPM</label>
+    </div>
   </fieldset>
   <fieldset>
     <label class="cap" for="search">Search</label>
@@ -105,7 +113,10 @@
   </fieldset>
   <fieldset>
     <legend>&nbsp;</legend>
-    <label class="row"><input id="skip_seams" type="checkbox"> skip seams</label>
+    <div class="row">
+      <label class="row"><input id="skip_seams" type="checkbox"> skip seams</label>
+      <label class="row" title="Hide tracks whose source file is currently missing"><input id="existing_only" type="checkbox"> existing only</label>
+    </div>
   </fieldset>
   <fieldset>
     <legend>&nbsp;</legend>
@@ -168,7 +179,8 @@ let shownId = null, ctx = null, gain = null, source = null, plays = 0, loading =
 const picked = new Set();  // survives a new search or sort, so a pick can be built up across several
 const buffers = new Map();  // decoded clips, oldest first
 const BUFFER_BYTES = 150e6;  // decoded audio is 32-bit float, about 23 MB a minute in stereo at 48 kHz
-const FIELDS = ["mode", "min_bars", "silence_db", "cleaner_than", "bpm", "search", "skip_seams"];
+const FIELDS = ["mode", "min_bars", "silence_db", "cleaner_than", "bpm", "octave", "search", "skip_seams", "existing_only"];
+const CHECKBOXES = new Set(["octave", "skip_seams", "existing_only"]);
 const SORT_DIR = {artist: "ascending", bars: "descending", bpm: "ascending", clean: "ascending"};
 
 function clock(t) {
@@ -202,36 +214,54 @@ async function loadStats() {
   const s = await api("/api/stats");
   const hours = (s.audio_seconds / 3600).toFixed(1);
   const cascadeNote = s.cascade && s.cascade !== "off" ? ` · cascade ${s.cascade}` : "";
-  $("#stats").textContent = `${s.ok} tracks, ${hours} h, ${s.bars} bars · ${s.home} · v${s.version}${cascadeNote}`;
+  const modelNote = s.model ? ` · ${s.model}` : "";
+  $("#stats").textContent = `${s.ok} tracks, ${hours} h, ${s.bars} bars · ${s.home} · v${s.version}${cascadeNote}${modelNote}`;
   $("#cpu-warn").hidden = s.cuda !== false;
   $("#stems").replaceChildren(...s.stems.map(st =>
     el("label", {}, el("input", {type: "checkbox", value: st, checked: st === "drums"}), st)));
+  $("#no_stems").replaceChildren(...s.stems.map(st =>
+    el("label", {}, el("input", {type: "checkbox", value: st, checked: false}), st)));
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem("breakdig.filters")); } catch {}
   if (saved && Array.isArray(saved.stems)) {
-    for (const k of FIELDS) if (k in saved) $("#" + k)[k === "skip_seams" ? "checked" : "value"] = saved[k];
+    for (const k of FIELDS) if (k in saved) $("#" + k)[CHECKBOXES.has(k) ? "checked" : "value"] = saved[k];
     document.querySelectorAll("#stems input").forEach(i => { i.checked = saved.stems.includes(i.value); });
+    if (Array.isArray(saved.no_stems)) {
+      document.querySelectorAll("#no_stems input").forEach(i => { i.checked = saved.no_stems.includes(i.value); });
+    }
     if (s.sorts.includes(saved.sort)) sort = saved.sort;
   }
+  syncModeUI();
   $("#out").value = localStorage.getItem("breakdig.out") || s.default_out;
   return s;
 }
 
+function syncModeUI() {
+  $("#with-no-wrap").hidden = $("#mode").value !== "with";
+}
+
 function query() {
+  const mode = $("#mode").value;
   const stems = [...document.querySelectorAll("#stems input:checked")].map(i => i.value);
-  const p = new URLSearchParams({[$("#mode").value]: stems.join(","), min_bars: $("#min_bars").value || 2,
+  const noStems = mode === "with" ? [...document.querySelectorAll("#no_stems input:checked")].map(i => i.value) : [];
+  const p = new URLSearchParams({[mode]: stems.join(","), min_bars: $("#min_bars").value || 2,
                                silence_db: $("#silence_db").value || 30, sort});
+  if (noStems.length) p.set("no", noStems.join(","));
   for (const k of ["cleaner_than", "bpm", "search"]) if ($("#" + k).value.trim()) p.set(k, $("#" + k).value.trim());
-  if ($("#skip_seams").checked) p.set("skip_seams", "true");
-  const saved = {stems, sort};
-  for (const k of FIELDS) saved[k] = k === "skip_seams" ? $("#" + k).checked : $("#" + k).value;
+  for (const k of CHECKBOXES) if ($("#" + k).checked) p.set(k, "true");
+  const saved = {stems, no_stems: [...document.querySelectorAll("#no_stems input:checked")].map(i => i.value), sort};
+  for (const k of FIELDS) saved[k] = CHECKBOXES.has(k) ? $("#" + k).checked : $("#" + k).value;
   localStorage.setItem("breakdig.filters", JSON.stringify(saved));
   return p;
 }
 
 async function search(ev) {
   ev && ev.preventDefault();
-  const ticked = document.querySelectorAll("#stems input:checked").length;
+  syncModeUI();
+  const mode = $("#mode").value;
+  const stemInputs = document.querySelectorAll("#stems input");
+  const ticked = [...stemInputs].filter(i => i.checked).map(i => i.value);
+  const noTicked = mode === "with" ? [...document.querySelectorAll("#no_stems input:checked")].map(i => i.value) : [];
   const mine = ++searches;  // a slow earlier search must not overwrite a later one
   const fail = message => {
     $("#summary").textContent = message;
@@ -240,8 +270,13 @@ async function search(ev) {
     current = -1;
     unlisted();
   };
-  if (!ticked || ticked === document.querySelectorAll("#stems input").length) {
-    fail(ticked ? "Untick at least one stem. All of them is the whole mix." : "Tick at least one stem.");
+  if (!ticked.length || (mode !== "with" && ticked.length === stemInputs.length)) {
+    fail(ticked.length ? "Untick at least one stem. All of them is the whole mix." : "Tick at least one stem.");
+    return;
+  }
+  const overlap = ticked.filter(st => noTicked.includes(st));
+  if (overlap.length) {
+    fail(`Cannot require and exclude the same stem: ${overlap.join(", ")}.`);
     return;
   }
   $("#summary").textContent = "Searching...";
@@ -280,7 +315,7 @@ async function search(ev) {
       el("td", {className: "num"}, clock(s.start)),
       el("td", {className: "num"}, clock(s.end)),
       el("td", {className: "num"}, bpm),
-      el("td", {className: "num"}, s.clean.toFixed(1)),
+      el("td", {className: "num"}, s.clean === null ? "-" : s.clean.toFixed(1)),
       el("td", {}, levelStrip(s.levels)));
     tr.dataset.i = i;
     if (i === current) tr.classList.add("playing");
@@ -455,9 +490,12 @@ $("#clear").addEventListener("click", () => {
   countSelected();
 });
 $("#filters").addEventListener("submit", search);
-$("#mode").addEventListener("change", search);
+$("#mode").addEventListener("change", () => { syncModeUI(); search(); });
 $("#stems").addEventListener("change", search);
+$("#no_stems").addEventListener("change", search);
+$("#octave").addEventListener("change", search);
 $("#skip_seams").addEventListener("change", search);
+$("#existing_only").addEventListener("change", search);
 $("#loop").checked = localStorage.getItem("breakdig.loop") !== "false";
 $("#volume").value = localStorage.getItem("breakdig.volume") ?? 1;
 $("#loop").addEventListener("change", e => {

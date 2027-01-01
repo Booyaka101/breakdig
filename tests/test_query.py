@@ -4,9 +4,10 @@ import numpy as np
 import pytest
 
 from breakdig.beats import nearest
+from breakdig.db import Index
 from breakdig.query import (PRESETS, Section, activity, bpm_between, cleanliness, crosses_seam,
-                            matches, only, parse_bpm, parse_stems, runs, search_tracks, sections_in_track,
-                            without)
+                            find, having, matches, only, parse_bpm, parse_stems, pattern_from,
+                            runs, search_tracks, sections_in_track, without)
 
 # Columns: drums, bass, vocals, other.
 FULL = [-20.0, -22.0, -18.0, -24.0]
@@ -230,3 +231,91 @@ def test_search_needs_every_word_somewhere():
 def test_nearest_beat_takes_the_earlier_one_on_a_tie():
     assert nearest(np.array([0, .5, 1, 1.5]), np.array([-1, .24, .25, .26, 9])).tolist() == [0, 0, 0, 1, 3]
     assert nearest(np.array([2.0]), np.array([0, 5])).tolist() == [0, 0]
+
+
+def test_having_and_composable_pattern_from():
+    p_combo = pattern_from(with_text="drums", no_text="vocals")
+    assert p_combo == having({"drums"}, {"vocals"})
+    assert p_combo.name == "drums, no vocals"
+
+    p_with = pattern_from(with_text="drums")
+    assert p_with == having({"drums"})
+    assert p_with.name == "with drums"
+
+    assert having({"drums", "bass"}, {"vocals", "other"}).name == "drums+bass only"
+    assert having(set(("drums", "bass", "vocals", "other"))).name == "with drums+bass+vocals+other"
+
+    with pytest.raises(ValueError, match="use --only or --with, not both"):
+        pattern_from(only_text="drums", with_text="bass")
+    with pytest.raises(ValueError, match="use --only or --no, not both"):
+        pattern_from(only_text="drums", no_text="bass")
+    with pytest.raises(ValueError, match="cannot share stems: drums"):
+        pattern_from(with_text="drums", no_text="drums")
+    with pytest.raises(ValueError, match="--no takes one to three"):
+        pattern_from(with_text="drums", no_text="")
+    with pytest.raises(ValueError, match="--with takes one or more"):
+        pattern_from(with_text="")
+    with pytest.raises(ValueError, match="--with takes one or more"):
+        pattern_from(with_text="guitar")
+
+
+def test_having_matches_and_cleanliness_with_empty_silent():
+    rows = np.array([
+        [-20.0, -22.0, -62.0, -24.0],  # drums+bass+other active, vocals silent (-42 vs drums)
+        FULL,                           # everything active
+        ACAPELLA,                       # vocals only
+        SILENCE,                        # digital silence
+    ])
+    active, silent = activity(rows, mix_of(rows))
+    assert matches(having({"drums"}, {"vocals"}), active, silent).tolist() == [True, False, False, False]
+    assert matches(having({"drums"}), active, silent).tolist() == [True, True, False, False]
+    assert matches(having({"drums"}), active[:0], silent[:0]).tolist() == []
+    assert cleanliness(having({"drums"}), rows) is None
+    assert cleanliness(having({"drums"}, {"vocals"}), rows)[0] == pytest.approx(-42.0)
+
+
+def test_find_with_octave_and_existing_only(tmp_path):
+    kept = tmp_path / "kept.wav"
+    kept.write_bytes(b"audio")
+    gone = tmp_path / "gone.wav"
+    half = tmp_path / "half.wav"
+    half.write_bytes(b"audio")
+
+    def save_track(index, key, path, artist, bpm_val, level_rows, bar_seconds=2.0):
+        levels = np.asarray(level_rows, dtype=float)
+        mix = mix_of(levels)
+        starts = np.arange(len(levels)) * bar_seconds
+        bars = [(i, float(starts[i]), float(starts[i] + bar_seconds), *levels[i], float(mix[i]))
+                for i in range(len(levels))]
+        beats = np.arange(len(levels) * 4 + 1) * (60.0 / bpm_val) if bpm_val else np.zeros(0)
+        return index.save({
+            "key": key, "path": str(path), "artist": artist, "title": artist, "album": "Test",
+            "duration": float(len(levels) * bar_seconds), "bpm": bpm_val, "status": "ok",
+            "beats": beats.astype(np.float64).tobytes(),
+        }, bars)
+
+    # Worked example: 180 BPM with bars 5-8 having drums+bass+other active and vocals at -62 dB (-42 vs drums).
+    combo_bar = [-20.0, -22.0, -62.0, -24.0]
+    with Index(tmp_path / "home") as index:
+        save_track(index, "k1", kept, "Fast", 180.0, [FULL] * 4 + [combo_bar] * 4, bar_seconds=4 * 60.0 / 180.0)
+        save_track(index, "k2", half, "Slow", 45.0, [FULL] * 2 + [combo_bar] * 3, bar_seconds=4 * 60.0 / 45.0)
+        save_track(index, "k3", gone, "Gone", 90.0, [combo_bar] * 2, bar_seconds=4 * 60.0 / 90.0)
+
+        pat = pattern_from(with_text="drums", no_text="vocals")
+        bpm_rng = parse_bpm("85-100")
+        assert [s.artist for s in find(index, pat, bpm=bpm_rng, octave=False)] == ["Gone"]
+        hits = find(index, pat, bpm=bpm_rng, octave=True)
+        assert {s.artist for s in hits} == {"Fast", "Slow", "Gone"}
+        fast_hit = next(s for s in hits if s.artist == "Fast")
+        assert (fast_hit.id, fast_hit.bpm, fast_hit.clean) == ("1:5-8", pytest.approx(180.0), pytest.approx(-42.0))
+
+        live_hits = find(index, pat, bpm=bpm_rng, octave=True, existing_only=True)
+        assert {s.artist for s in live_hits} == {"Fast", "Slow"}
+
+        with_only = pattern_from(with_text="drums")
+        for sort_key in ("clean", "bars", "bpm", "artist"):
+            sorted_hits = find(index, with_only, sort=sort_key)
+            assert len(sorted_hits) == 3 and all(s.clean is None for s in sorted_hits)
+
+        with pytest.raises(ValueError, match="--cleaner-than needs unwanted stems"):
+            find(index, with_only, cleaner_than=-20.0)

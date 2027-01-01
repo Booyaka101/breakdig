@@ -53,9 +53,11 @@ def _none_found(args, index) -> str:
 def _sections(args, index):
     if getattr(args, "pick", None):
         return [get_section(index, p) for p in args.pick]
-    return find(index, pattern_from(args.only, args.no), min_bars=args.min_bars, bpm=parse_bpm(args.bpm),
-                text=args.search, skip_seams=args.skip_seams, sort=args.sort, limit=args.limit,
-                silent_db=args.silence_db, cleaner_than=args.cleaner_than)
+    return find(index, pattern_from(args.only, args.no, args.with_stems),
+                min_bars=args.min_bars, bpm=parse_bpm(args.bpm), octave=args.octave,
+                text=args.search, skip_seams=args.skip_seams,
+                existing_only=args.existing_only, sort=args.sort,
+                limit=args.limit, silent_db=args.silence_db, cleaner_than=args.cleaner_than)
 
 
 def _clock(t: float) -> str:
@@ -187,7 +189,11 @@ def cmd_export(args):
         if not sections:
             print(f"Nothing to export. {_none_found(args, index)}")
             return
-    export_kw = {"cascade": args.cascade} if args.cascade != "off" else {}
+    export_kw = {}
+    if args.cascade != "off":
+        export_kw["cascade"] = args.cascade
+    if args.model is not None:
+        export_kw["model"] = args.model
     results = export(sections, args.out, sp404=args.sp404, keep=keep, **export_kw)
     out, wrote = Path(args.out).resolve(), 0
     for r in results:
@@ -320,7 +326,7 @@ def cmd_drill(args):
         total_seconds,
         wav_subtype,
     )
-    from .export import load_separator
+    from .export import _call_load_separator, load_separator
     from .isolate import isolate, stems_name
     from .query import get_section
 
@@ -355,7 +361,7 @@ def cmd_drill(args):
     # In --json mode the indexer's progress lines move to stderr, so stdout stays parseable.
     say = print if not args.json else (lambda *a, **k: print(*a, file=sys.stderr, **k))
     with Index(args.home) as index:
-        _index_files(index, files, say=say)
+        _index_files(index, files, model=args.model, say=say, cascade=args.cascade)
         separator = None
         combined = None
         cursor = 0.0  # where the next song starts inside a --combined file
@@ -392,10 +398,7 @@ def cmd_drill(args):
                     mix = np.ascontiguousarray(mix[:, :2])
                 if keep:
                     if separator is None:
-                        separator = (
-                            load_separator(args.cascade)
-                            if args.cascade != "off" else load_separator()
-                        )
+                        separator = _call_load_separator(load_separator, args.cascade, args.model)
                     mix = isolate(mix, rate, keep, separator)
                 if args.combined:
                     if mix.shape[1] == 1:  # one width for the whole file
@@ -523,6 +526,22 @@ def cmd_drill(args):
         sys.exit(1)
 
 
+def cmd_prune(args):
+    with _open(args) as index:
+        res = index.prune(dry_run=args.dry_run, include_unplugged=args.include_unplugged)
+    if args.json:
+        print(json.dumps(res, indent=2))
+        return
+    c = res["counts"]
+    prefix = "Would remove" if args.dry_run else "Removed"
+    print(f"{prefix} {c['removed_tracks']} track(s), {c['removed_copies']} copy row(s), "
+          f"{c['removed_profiles']} profile(s).")
+    if c["skipped_unplugged"]:
+        n = c["skipped_unplugged"]
+        print(f"Skipped {n} unplugged-drive entr{'y' if n == 1 else 'ies'} "
+              "(use --include-unplugged to remove them).")
+
+
 def cmd_stats(args):
     with _open(args) as index:
         st = index.stats()
@@ -554,7 +573,7 @@ def cmd_ui(args):
     # A browser cannot open the any-address itself, only this machine through it.
     shown = {"0.0.0.0": "127.0.0.1", "::": "::1"}.get(args.host, args.host)
     url = f"http://{f'[{shown}]' if ':' in shown else shown}:{args.port}"
-    app = create_app(args.home, host=args.host, cascade=args.cascade)
+    app = create_app(args.home, host=args.host, cascade=args.cascade, model=args.model)
     # Checked before the browser opens, or it would open on whatever already holds the port.
     try:
         with socket.create_server((args.host, args.port),
@@ -634,6 +653,8 @@ def _filters(p):
     g.add_argument("--only", metavar="STEMS",
                    help="stems that play alone, e.g. drums, vocals, bass,drums (default: drums)")
     g.add_argument("--no", metavar="STEMS", help="stems that must be silent, e.g. drums")
+    g.add_argument("--with", dest="with_stems", metavar="STEMS",
+                   help="stems that must be playing (others may play too; combine with --no)")
     g.add_argument("--min-bars", type=_positive, default=2, help="shortest section in bars (default 2)")
     g.add_argument("--silence-db", type=float, default=SILENT_DB, metavar="DB",
                    help=f"how far below the rest a stem must sit to count as silent (default {SILENT_DB:g}); "
@@ -641,9 +662,13 @@ def _filters(p):
     g.add_argument("--cleaner-than", type=float, metavar="DB",
                    help="only sections whose CLEAN is at or below this, e.g. -25")
     g.add_argument("--bpm", help="tempo or range, e.g. 90 or 85-100")
+    g.add_argument("--octave", action="store_true",
+                   help="also match half-time and double-time BPM detections against --bpm")
     g.add_argument("--search", help="only tracks with every word of this in the artist, title, album or path")
     g.add_argument("--skip-seams", action="store_true",
                    help="drop sections that cross a chunk seam in a long file")
+    g.add_argument("--existing-only", action="store_true",
+                   help="skip indexed tracks whose source file is currently missing")
     g.add_argument("--sort", choices=sorted(SORTS), default="clean", help="default: clean")
     g.add_argument("--limit", type=_positive, help="at most this many sections")
 
@@ -688,9 +713,18 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--keep", metavar="STEMS",
                    help="only these stems, separated again from each section, e.g. drums or drums,bass; "
                         "seconds per section on a GPU, far longer on CPU")
+    s.add_argument("--model", help="audio-separator model file for --keep (default htdemucs_ft.yaml)")
     s.add_argument("--cascade", choices=["off", "auto", "always"], default="off",
                    help="multi-model RoFormer/SCNet cascade mode for --keep (default off)")
     s.set_defaults(func=cmd_export)
+
+    s = sub.add_parser("prune", parents=[common],
+                       help="remove deleted tracks, stale copy rows, and orphaned profiles")
+    s.add_argument("--dry-run", action="store_true", help="report what would be removed without changing the index")
+    s.add_argument("--include-unplugged", action="store_true",
+                   help="also remove entries whose drive root is not currently reachable")
+    s.add_argument("--json", action="store_true", help="print JSON instead of a summary")
+    s.set_defaults(func=cmd_prune)
 
     s = sub.add_parser("stats", parents=[common], help="what is in the index")
     s.add_argument("--failures", action="store_true", help="list files that were not indexed and why")
@@ -714,6 +748,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--drop", metavar="STEMS", help="the mix without these stems, e.g. vocals")
     s.add_argument("--count-in", type=_count_in_arg, default=4,
                    help="clicks before each rung, or 'auto' for detected meter/downbeat (default 4)")
+    s.add_argument("--model", help="audio-separator model file for indexing and --keep/--drop (default htdemucs_ft.yaml)")
     s.add_argument("--cascade", choices=["off", "auto", "always"], default="off",
                    help="multi-model RoFormer/SCNet cascade mode for --keep/--drop (default off)")
     s.add_argument("--gap-bars", type=_positive, default=1,
@@ -732,6 +767,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--host", default="127.0.0.1",
                    help="address to listen on; anything but this machine lets others on the network in")
     s.add_argument("--port", type=_port, default=8765, help="default 8765")
+    s.add_argument("--model", help="audio-separator model file for isolated previews and exports (default htdemucs_ft.yaml)")
     s.add_argument("--cascade", choices=["off", "auto", "always"], default="off",
                    help="multi-model RoFormer/SCNet cascade mode for isolated previews and exports (default off)")
     s.add_argument("--no-browser", action="store_true", help="start the server without opening a browser tab")
@@ -750,7 +786,10 @@ def main(argv=None):
         return
     try:
         args.func(args)
-    except (ValueError, OSError, sqlite3.Error) as e:
+    except ValueError as e:
+        print(f"breakdig: {e}", file=sys.stderr)
+        sys.exit(2)
+    except (OSError, sqlite3.Error) as e:
         sys.exit(f"breakdig: {e}")
 
 
