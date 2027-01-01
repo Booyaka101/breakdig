@@ -430,3 +430,7 @@ def test_cli_find_with_octave_and_existing_only(capsys, tmp_path):
 
     code, out, _ = run(capsys, "--home", str(home), "find", "--with", "drums")
     assert code == 0 and "-" in out
+
+    kept.unlink()
+    code, out, _ = run(capsys, "--home", str(home), "find", "--existing-only")
+    assert code == 0 and "No indexed track files exist on disk." in out

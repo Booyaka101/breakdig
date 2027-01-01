@@ -47,6 +47,8 @@ def _none_found(args, index) -> str:
             "--retry-failed <folder>." if failed else "Run: breakdig index <folder>"))
     if getattr(args, "search", None) and not search_tracks(index.ok_tracks(), args.search):
         return f"No indexed track matches --search {args.search!r}."
+    if getattr(args, "existing_only", False) and not any(os.path.exists(t["path"]) for t in index.ok_tracks()):
+        return "No indexed track files exist on disk. Run breakdig prune or reconnect the drive."
     return "No matching sections. Try --min-bars 1 or --silence-db 25."
 
 
