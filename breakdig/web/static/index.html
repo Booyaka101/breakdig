@@ -1615,8 +1615,11 @@ window.addEventListener("message", ev => {
 syncThemeUI();
 
 function setShortcutsOpen(open) {
-  $("#shortcuts-popover").hidden = !open;
+  const pop = $("#shortcuts-popover");
+  const restoreFocus = !open && pop.contains(document.activeElement);
+  pop.hidden = !open;
   $("#shortcuts-toggle").setAttribute("aria-expanded", String(open));
+  if (restoreFocus) $("#shortcuts-toggle").focus();
 }
 $("#shortcuts-toggle").addEventListener("click", e => {
   e.stopPropagation();
@@ -1731,6 +1734,7 @@ async function search(ev) {
   const mine = ++searches;  // a slow earlier search must not overwrite a later one
   const fail = message => {
     $("#summary").textContent = message;
+    $("#active-pattern").textContent = "-";
     $("#m-matches").textContent = "0";
     $("#results").hidden = $("#results-shell").hidden = $("#empty").hidden = true;
     rows = [];
@@ -2057,7 +2061,7 @@ document.addEventListener("keydown", e => {
       return;
     }
   }
-  if (inText || !rows.length) return;
+  if (inText || e.target.matches('input[type="range"]') || !rows.length) return;
   // Space ticks a checkbox and presses a button; anywhere else it plays the selected row.
   if (e.key === " " && e.target.matches("input[type=checkbox], button, th")) return;
   const to = {" ": current < 0 ? 0 : current, ArrowDown: current + 1, ArrowUp: Math.max(current - 1, 0)}[e.key];
