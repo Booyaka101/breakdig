@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.1 (2027-01-02)
+
+- Applied the Booyaka v3 design system to the local web UI (`breakdig/web/static/index.html`)
+  with Pure Paper Light and Crisp Obsidian Dark themes, Signal Terracotta accent, and zero CDN
+  dependencies. Theme preference persists under `localStorage["booyaka:theme"]` with
+  `prefers-color-scheme` fallback, same-origin `postMessage` sync, and `?embed=1` chrome hiding.
+- Added the 46px top instrument bar (brand mark, dynamic version pill from `/api/stats`, active
+  stem query chip, CPU-mode status pill, keyboard shortcuts popover on `?`, and theme toggle)
+  and an inline hairline metric ledger for tracks, audio hours, bars, matches, picked count, and
+  active engine/cascade settings.
+- Restyled filters, stem chips, tactile switches, sortable results ledger with semantic row bars
+  and per-bar 4-stem SVG energy strips, and the fixed transport/export dock while keeping all
+  existing API contracts and controls intact. Added `Ctrl+Enter`, `/`, `?`, and `Esc` shortcuts,
+  kept `ArrowUp`/`ArrowDown`/`Space` scoped away from the `#volume` range slider, restored focus
+  to `#shortcuts-toggle` when closing the shortcuts popover from inside it, and reset the header
+  pattern chip to `-` when a query fails or clears results.
+
 ## 0.4.0 (2027-01-01)
 
 - Added `breakdig prune [--dry-run] [--include-unplugged] [--json]` (`Index.prune()` in

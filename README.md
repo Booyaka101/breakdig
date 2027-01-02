@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="#quick-start"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/btn-1-dark.svg"><source media="(prefers-color-scheme: light)" srcset=".github/assets/btn-1-light.svg"><img alt="Quick Start" src=".github/assets/btn-1-light.svg" height="34"></picture></a>&nbsp;
-  <a href="https://github.com/Booyaka101/breakdig/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/btn-2-dark.svg"><source media="(prefers-color-scheme: light)" srcset=".github/assets/btn-2-light.svg"><img alt="Release v0.4.0" src=".github/assets/btn-2-light.svg" height="34"></picture></a>&nbsp;
+  <a href="https://github.com/Booyaka101/breakdig/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/btn-2-dark.svg"><source media="(prefers-color-scheme: light)" srcset=".github/assets/btn-2-light.svg"><img alt="Release v0.4.1" src=".github/assets/btn-2-light.svg" height="34"></picture></a>&nbsp;
   <a href="https://pypi.org/project/breakdig/"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/btn-3-dark.svg"><source media="(prefers-color-scheme: light)" srcset=".github/assets/btn-3-light.svg"><img alt="PyPI Package" src=".github/assets/btn-3-light.svg" height="34"></picture></a>
 </p>
 
@@ -70,7 +70,7 @@ winget install Python.Python.3.11
 winget install Gyan.FFmpeg
 ```
 
-**Windows zip (simplest):** download `breakdig-0.4.0-windows.zip` from the [GitHub release](https://github.com/Booyaka101/breakdig/releases/latest), unzip it somewhere permanent, and run `install.bat`. It creates a virtual environment next to itself, installs breakdig into it, and swaps in the CUDA build of PyTorch if `nvidia-smi` is present. It prints the full path to `breakdig.bat` to use afterwards; add the folder to PATH to type just `breakdig`.
+**Windows zip (simplest):** download `breakdig-0.4.1-windows.zip` from the [GitHub release](https://github.com/Booyaka101/breakdig/releases/latest), unzip it somewhere permanent, and run `install.bat`. It creates a virtual environment next to itself, installs breakdig into it, and swaps in the CUDA build of PyTorch if `nvidia-smi` is present. It prints the full path to `breakdig.bat` to use afterwards; add the folder to PATH to type just `breakdig`.
 
 **Or with pip:**
 
@@ -406,10 +406,10 @@ Releasing:
 ```powershell
 python -m build
 python packaging\make_windows_zip.py
-twine upload dist\breakdig-0.4.0-py3-none-any.whl dist\breakdig-0.4.0.tar.gz
+twine upload dist\breakdig-0.4.1-py3-none-any.whl dist\breakdig-0.4.1.tar.gz
 ```
 
-`make_windows_zip.py` writes `dist\breakdig-0.4.0-windows.zip` for the GitHub release. See [CHANGELOG.md](CHANGELOG.md) for release notes.
+`make_windows_zip.py` writes `dist\breakdig-0.4.1-windows.zip` for the GitHub release. See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 Additional UI captures: [docs/drums-only.png](docs/drums-only.png), [docs/playing.png](docs/playing.png), and [docs/vocals-only.png](docs/vocals-only.png).
 
