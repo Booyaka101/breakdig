@@ -4,83 +4,1359 @@
 <meta charset="utf-8">
 <title>breakdig</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:,">
+<script>
+(() => {
+  const root = document.documentElement;
+  if (new URLSearchParams(location.search).get("embed") === "1") {
+    root.dataset.embed = "1";
+  }
+  try {
+    const saved = localStorage.getItem("booyaka:theme");
+    if (saved === "light" || saved === "dark") {
+      root.dataset.theme = saved;
+    }
+  } catch {}
+})();
+</script>
 <style>
-  :root { --bg: #16181c; --panel: #1f2228; --line: #30343c; --text: #e6e6e6; --dim: #9aa0a8;
-          --accent: #f0a030; --good: #6cc070; --bad: #e06060; }
+  /* ==========================================================================
+     Booyaka Design System v3 - Pure Paper Light / Crisp Obsidian Dark
+     Zero external dependencies. Offline-first local studio instrument.
+     ========================================================================== */
+  :root {
+    color-scheme: light;
+
+    /* Surfaces & Ink - Pure Paper Light */
+    --bg: #f8f8f9;
+    --surface: #ffffff;
+    --surface-2: #ffffff;
+    --surface-subtle: #f1f1f3;
+    --surface-hover: #e8e8ec;
+    --border: rgba(15, 15, 20, 0.08);
+    --border-strong: rgba(15, 15, 20, 0.16);
+    --ink: #111113;
+    --ink-2: #52525b;
+    --ink-3: #71717a;
+
+    /* Brand Accent - Signal Terracotta */
+    --accent: #d94e2a;
+    --accent-hover: #c2411f;
+    --accent-soft: rgba(217, 78, 42, 0.10);
+    --accent-ink: #9f3216;
+    --on-accent: #ffffff;
+
+    /* Translucent Semantic Tokens */
+    --forest: #15803d;
+    --forest-soft: rgba(21, 128, 61, 0.10);
+    --forest-ink: #14532d;
+
+    --ochre: #b45309;
+    --ochre-soft: rgba(180, 83, 9, 0.11);
+    --ochre-ink: #78350f;
+
+    --crimson: #dc2626;
+    --crimson-soft: rgba(220, 38, 38, 0.10);
+    --crimson-ink: #991b1b;
+
+    --steel: #0369a1;
+    --steel-soft: rgba(3, 105, 161, 0.10);
+    --steel-ink: #0c4a6e;
+
+    --pause: #52525b;
+    --pause-soft: #f1f1f3;
+    --pause-ink: #27272a;
+
+    /* Controls & Chrome */
+    --switch-off: #d4d4d8;
+    --switch-thumb: #ffffff;
+    --dot-grid: rgba(15, 15, 20, 0.06);
+    --scrim: rgba(15, 15, 20, 0.34);
+
+    /* Elevation & Geometry */
+    --shadow-sm: 0 1px 2px rgba(15, 15, 20, 0.05);
+    --shadow-md: 0 10px 28px rgba(15, 15, 20, 0.10);
+    --shadow-dock: 0 -2px 12px rgba(15, 15, 20, 0.05);
+    --radius-sm: 6px;
+    --radius: 10px;
+    --topbar-h: 46px;
+    --chrome-h: 84px;
+    --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+    accent-color: var(--accent);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+
+      --bg: #0c0c0d;
+      --surface: #131315;
+      --surface-2: #1a1a1d;
+      --surface-subtle: #1f1f23;
+      --surface-hover: #27272c;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.15);
+      --ink: #f4f4f6;
+      --ink-2: #a1a1aa;
+      --ink-3: #7c7c86;
+
+      --accent: #f06a43;
+      --accent-hover: #f5805d;
+      --accent-soft: rgba(240, 106, 67, 0.14);
+      --accent-ink: #ffb39b;
+      --on-accent: #0c0c0d;
+
+      --forest: #34d399;
+      --forest-soft: rgba(52, 211, 153, 0.13);
+      --forest-ink: #a7f3d0;
+
+      --ochre: #fbbf24;
+      --ochre-soft: rgba(251, 191, 36, 0.14);
+      --ochre-ink: #fde68a;
+
+      --crimson: #f87171;
+      --crimson-soft: rgba(248, 113, 113, 0.14);
+      --crimson-ink: #fecaca;
+
+      --steel: #60a5fa;
+      --steel-soft: rgba(96, 165, 250, 0.14);
+      --steel-ink: #bfdbfe;
+
+      --pause: #a1a1aa;
+      --pause-soft: #1f1f23;
+      --pause-ink: #d4d4d8;
+
+      --switch-off: #323238;
+      --switch-thumb: #f4f4f6;
+      --dot-grid: rgba(255, 255, 255, 0.06);
+      --scrim: rgba(0, 0, 0, 0.56);
+
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+      --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.50);
+      --shadow-dock: 0 -4px 18px rgba(0, 0, 0, 0.36);
+    }
+  }
+
+  html[data-theme="dark"] {
+    color-scheme: dark;
+
+    --bg: #0c0c0d;
+    --surface: #131315;
+    --surface-2: #1a1a1d;
+    --surface-subtle: #1f1f23;
+    --surface-hover: #27272c;
+    --border: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.15);
+    --ink: #f4f4f6;
+    --ink-2: #a1a1aa;
+    --ink-3: #7c7c86;
+
+    --accent: #f06a43;
+    --accent-hover: #f5805d;
+    --accent-soft: rgba(240, 106, 67, 0.14);
+    --accent-ink: #ffb39b;
+    --on-accent: #0c0c0d;
+
+    --forest: #34d399;
+    --forest-soft: rgba(52, 211, 153, 0.13);
+    --forest-ink: #a7f3d0;
+
+    --ochre: #fbbf24;
+    --ochre-soft: rgba(251, 191, 36, 0.14);
+    --ochre-ink: #fde68a;
+
+    --crimson: #f87171;
+    --crimson-soft: rgba(248, 113, 113, 0.14);
+    --crimson-ink: #fecaca;
+
+    --steel: #60a5fa;
+    --steel-soft: rgba(96, 165, 250, 0.14);
+    --steel-ink: #bfdbfe;
+
+    --pause: #a1a1aa;
+    --pause-soft: #1f1f23;
+    --pause-ink: #d4d4d8;
+
+    --switch-off: #323238;
+    --switch-thumb: #f4f4f6;
+    --dot-grid: rgba(255, 255, 255, 0.06);
+    --scrim: rgba(0, 0, 0, 0.56);
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+    --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.50);
+    --shadow-dock: 0 -4px 18px rgba(0, 0, 0, 0.36);
+  }
+
+  /* Base */
   * { box-sizing: border-box; }
-  html { scroll-padding-top: 32px; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
-  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
-  header h1 { margin: 0; font-size: 18px; color: var(--accent); letter-spacing: .5px; }
-  header .dim { font-size: 12px; }
-  .badge { font-size: 11px; padding: 2px 7px; border-radius: 3px; border: 1px solid var(--line); color: var(--accent); background: var(--panel); }
-  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .dim { color: var(--dim); }
-  form#filters { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-  legend, label.cap { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--dim); padding: 0; }
-  .row { display: flex; gap: 10px; align-items: center; }
-  input, select, button { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 5px 8px; }
-  input[type=number] { width: 64px; }
-  input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
-  button { cursor: pointer; min-height: 28px; }
-  button.primary { background: var(--accent); color: #111; border-color: var(--accent); font-weight: 600; }
-  button:disabled { opacity: .5; cursor: default; }
-  :where(button, input, select, th[data-sort]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .stems label { display: inline-flex; gap: 4px; align-items: center; }
-  main { padding: 0 20px 150px; }
-  #summary { padding: 10px 0; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  th { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--dim); font-weight: 500; position: sticky; top: 0; background: var(--bg); }
-  th[data-sort] { cursor: pointer; }
+  html { scroll-padding-top: calc(var(--chrome-h) + 34px); }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font: 13.5px/1.45 var(--font-ui);
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+  .hidden { display: none !important; }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .dim { color: var(--ink-3); }
+  .mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  :where(button, input, select, th[data-sort]):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  /* Embed Mode (?embed=1) */
+  html[data-embed="1"] [data-hide-embed] {
+    display: none !important;
+  }
+
+  /* Sticky Top Chrome (Instrument Bar + Hairline Metric Ledger) */
+  .sticky-chrome {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: var(--surface);
+  }
+
+  .topbar {
+    height: var(--topbar-h);
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 12px;
+    padding: 0 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .brand-mark {
+    display: block;
+    width: 16px;
+    height: 16px;
+    color: var(--ink);
+    flex-shrink: 0;
+  }
+
+  .brand-name {
+    font-size: 14.5px;
+    font-weight: 650;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .brand-sep {
+    color: var(--border-strong);
+    font-family: var(--font-mono);
+    font-size: 11px;
+  }
+
+  .brand-sub {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+
+  .brand-ver {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 10.5px;
+    color: var(--ink-3);
+    padding: 1px 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-subtle);
+    white-space: nowrap;
+  }
+
+  .topbar-center {
+    grid-column: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+  }
+
+  .pattern-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 24px;
+    padding: 0 9px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-subtle);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+
+  .pattern-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex-shrink: 0;
+  }
+
+  .topbar-right {
+    grid-column: 3;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 7px;
+  }
+
+  .icon-btn {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--ink-2);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+  }
+
+  .icon-btn:hover {
+    color: var(--ink);
+    border-color: var(--border-strong);
+    background: var(--surface-subtle);
+  }
+
+  /* Status Pills */
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    background: var(--surface-subtle);
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+
+  .status-ok { background: var(--forest-soft); color: var(--forest-ink); }
+  .status-warn { background: var(--ochre-soft); color: var(--ochre-ink); }
+  .status-err { background: var(--crimson-soft); color: var(--crimson-ink); }
+  .status-info { background: var(--steel-soft); color: var(--steel-ink); }
+  .status-accent { background: var(--accent-soft); color: var(--accent-ink); }
+
+  .pill-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+  }
+
+  /* Hairline Metric Ledger */
+  .metric-bar {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    padding: 0 16px;
+    min-height: 36px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 11.5px;
+    color: var(--ink-2);
+    overflow-x: auto;
+  }
+
+  .metric-ledger {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+
+  .metric-seg {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 7px 14px 7px 0;
+    white-space: nowrap;
+  }
+
+  .metric-seg + .metric-seg {
+    padding-left: 14px;
+    border-left: 1px solid var(--border);
+  }
+
+  .metric-k {
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    font-weight: 600;
+  }
+
+  .metric-v {
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .metric-v.is-accent { color: var(--accent); }
+  .metric-v.is-ok { color: var(--forest); }
+  .metric-v.is-warn { color: var(--ochre); }
+
+  .metric-meta {
+    margin-left: auto;
+    padding-left: 16px;
+    font-size: 11px;
+    color: var(--ink-3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 44vw;
+  }
+
+  /* Filter Workbench Strip */
+  form#filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 10px 14px;
+    padding: 12px 16px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+
+  fieldset {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  legend, label.cap {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-3);
+    padding: 0;
+    line-height: 1.2;
+  }
+
+  .row {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  /* Inputs & Custom Selects */
+  .text-input,
+  input[type="number"],
+  input[type="text"],
+  input[type="search"],
+  input:not([type]) {
+    height: 30px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: var(--radius-sm);
+    padding: 0 9px;
+    font-size: 12.5px;
+    box-shadow: var(--shadow-sm);
+    transition: border-color 0.12s ease;
+  }
+
+  .text-input::placeholder,
+  input::placeholder {
+    color: var(--ink-3);
+  }
+
+  input[type="number"] {
+    width: 68px;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+  }
+
+  #bpm {
+    width: 112px;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+  }
+
+  #search {
+    width: 210px;
+    padding-right: 28px;
+  }
+
+  .search-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .search-kbd {
+    position: absolute;
+    right: 6px;
+    pointer-events: none;
+    font-size: 10px;
+    padding: 0 4px;
+    line-height: 16px;
+    color: var(--ink-3);
+    border-color: var(--border);
+  }
+
+  .select-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .custom-select {
+    height: 30px;
+    appearance: none;
+    -webkit-appearance: none;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: var(--radius-sm);
+    padding: 0 26px 0 9px;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .custom-select:hover {
+    background: var(--surface-subtle);
+  }
+
+  .select-chevron {
+    position: absolute;
+    right: 8px;
+    width: 12px;
+    height: 12px;
+    color: var(--ink-3);
+    pointer-events: none;
+  }
+
+  /* Stem Filter Chips */
+  .stems {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  .stem-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 9px 0 7px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--ink-2);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    user-select: none;
+    box-shadow: var(--shadow-sm);
+    transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  }
+
+  .stem-chip:hover {
+    border-color: var(--ink-3);
+    color: var(--ink);
+  }
+
+  .stem-chip input[type="checkbox"] {
+    margin: 0;
+    width: 13px;
+    height: 13px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .stem-chip:has(input:checked) {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 600;
+  }
+
+  #with-no-wrap .stem-chip:has(input:checked) {
+    background: var(--crimson-soft);
+    border-color: var(--crimson);
+    color: var(--crimson-ink);
+  }
+
+  /* Custom-Drawn Tactile Switch */
+  .toggle-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 30px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-2);
+    padding: 0 9px 0 6px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    cursor: pointer;
+    user-select: none;
+    box-shadow: var(--shadow-sm);
+    transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease;
+  }
+
+  .toggle-chip:hover {
+    border-color: var(--ink-3);
+    color: var(--ink);
+  }
+
+  .toggle-chip:has(.sw-input:checked) {
+    color: var(--ink);
+    background: var(--surface-subtle);
+  }
+
+  .sw-control {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  .sw-input {
+    position: absolute;
+    opacity: 0;
+    width: 28px;
+    height: 16px;
+    margin: 0;
+    cursor: pointer;
+  }
+
+  .sw-track {
+    width: 28px;
+    height: 16px;
+    border-radius: 999px;
+    background: var(--switch-off);
+    border: 1px solid var(--border-strong);
+    position: relative;
+    transition: background 0.14s ease, border-color 0.14s ease;
+  }
+
+  .sw-thumb {
+    position: absolute;
+    top: 1px;
+    left: 1px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--switch-thumb);
+    transition: transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .sw-input:checked + .sw-track {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .sw-input:checked + .sw-track .sw-thumb {
+    transform: translateX(12px);
+  }
+
+  .sw-input:focus-visible + .sw-track {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Buttons (Flat Neutral Disabled State, Never Opacity-Faded Terracotta) */
+  button {
+    height: 30px;
+    padding: 0 11px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    box-shadow: var(--shadow-sm);
+    transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  }
+
+  button:hover:not(:disabled) {
+    background: var(--surface-subtle);
+    border-color: var(--ink-3);
+  }
+
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+  }
+
+  button.primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+  }
+
+  button:disabled,
+  button.primary:disabled {
+    background: var(--surface-subtle);
+    color: var(--ink-3);
+    border-color: var(--border);
+    box-shadow: none;
+    opacity: 1;
+    cursor: not-allowed;
+  }
+
+  .btn-ghost {
+    background: transparent;
+    border-color: var(--border);
+    box-shadow: none;
+    color: var(--ink-2);
+  }
+
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--surface-subtle);
+    border-color: var(--border-strong);
+    color: var(--ink);
+  }
+
+  .filter-submit {
+    margin-left: auto;
+  }
+
+  /* Main Results Region */
+  main {
+    padding: 14px 16px 120px;
+  }
+
+  .sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin-bottom: 10px;
+  }
+
+  .sec-head-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .sec-title {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+
+  #summary {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 11.5px;
+    color: var(--ink-2);
+  }
+
+  .stem-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+
+  .stem-legend-swatch {
+    width: 24px;
+    height: 8px;
+    border-radius: 2px;
+    border: 1px solid var(--border);
+    background: linear-gradient(90deg, var(--surface-subtle) 0%, var(--accent) 100%);
+  }
+
+  /* Results Data Ledger */
+  .ledger-shell {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  th, td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+
+  thead th {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-3);
+    font-weight: 600;
+    position: sticky;
+    top: var(--chrome-h);
+    z-index: 10;
+    background: var(--surface-subtle);
+    border-bottom: 1px solid var(--border-strong);
+  }
+
+  thead th:first-child { border-top-left-radius: calc(var(--radius) - 1px); }
+  thead th:last-child { border-top-right-radius: calc(var(--radius) - 1px); }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:last-child td:first-child { border-bottom-left-radius: calc(var(--radius) - 1px); }
+  tbody tr:last-child td:last-child { border-bottom-right-radius: calc(var(--radius) - 1px); }
+
+  th[data-sort] {
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.12s ease;
+  }
+
+  th[data-sort]:hover { color: var(--ink); }
   th.sorted { color: var(--accent); }
-  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-  td.track { max-width: 480px; overflow: hidden; text-overflow: ellipsis; }
-  td.track .album { color: var(--dim); }
-  tr:hover td { background: #22252b; }
-  tr.playing td { background: #2a2518; }
-  td button.play { width: 32px; padding: 3px 0; }
-  .seam { color: var(--bad); font-size: 11px; margin-left: 6px; }
-  svg.levels { display: block; height: 16px; background: var(--panel); }
-  svg.levels rect { fill: var(--accent); stroke: var(--panel); stroke-width: 1px; vector-effect: non-scaling-stroke; }
-  #dock { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--line); padding: 10px 20px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
-  #volume { width: 90px; padding: 0; }
-  #now { min-width: 220px; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #out { width: 320px; }
-  #log { flex-basis: 100%; max-height: 90px; overflow: auto; font-size: 12px; }
-  #log div { display: flex; gap: 8px; align-items: center; }
-  #log .ok { color: var(--good); } #log .err { color: var(--bad); }
-  #log button { padding: 0 6px; font-size: 11px; }
-  .empty { padding: 40px 0; text-align: center; }
-  code { background: var(--panel); padding: 1px 5px; border-radius: 3px; }
-  @media (max-width: 800px) {
-    header, form#filters, #dock { padding-left: 10px; padding-right: 10px; }
+  th.sorted::after {
+    content: "";
+    display: inline-block;
+    width: 0;
+    height: 0;
+    margin-left: 5px;
+    vertical-align: middle;
+    border-left: 3px solid transparent;
+    border-right: 3px solid transparent;
+    border-top: 4px solid currentColor;
+  }
+  th.sorted[aria-sort="ascending"]::after {
+    border-top: 0;
+    border-bottom: 4px solid currentColor;
+  }
+
+  th input[type="checkbox"],
+  td input[type="checkbox"] {
+    margin: 0;
+    width: 14px;
+    height: 14px;
+    vertical-align: middle;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  td.num, th.num {
+    text-align: right;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  td.num {
+    font-size: 12px;
+    color: var(--ink-2);
+  }
+
+  td.col-bars { color: var(--ink); font-weight: 600; }
+  td.col-clean.is-clean { color: var(--forest); font-weight: 600; }
+  td.col-clean.is-bleed { color: var(--ochre); font-weight: 600; }
+
+  td.track {
+    max-width: 480px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--ink);
+  }
+
+  .track-main {
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  td.track .album {
+    color: var(--ink-3);
+    font-weight: 400;
+  }
+
+  /* 3px Left Semantic Accent Bar per Row */
+  tbody tr td:first-child {
+    border-left: 3px solid transparent;
+    padding-left: 9px;
+  }
+
+  tbody tr[data-severity="ok"] td:first-child { border-left-color: var(--forest); }
+  tbody tr[data-severity="warn"] td:first-child { border-left-color: var(--ochre); }
+  tbody tr[data-severity="err"] td:first-child { border-left-color: var(--crimson); }
+
+  tbody tr:hover td { background: var(--surface-subtle); }
+  tbody tr.playing td { background: var(--accent-soft); }
+  tbody tr.playing td:first-child { border-left-color: var(--accent); }
+
+  /* Row Play Control */
+  td button.play {
+    width: 28px;
+    height: 26px;
+    padding: 0;
+    box-shadow: none;
+    background: var(--surface);
+    border-color: var(--border-strong);
+    color: var(--ink-2);
+  }
+
+  td button.play:hover:not(:disabled) {
+    color: var(--ink);
+    border-color: var(--ink-3);
+    background: var(--surface-hover);
+  }
+
+  tbody tr.playing td button.play[aria-pressed="true"] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+  }
+
+  .seam {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 8px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--crimson-soft);
+    color: var(--crimson-ink);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    vertical-align: middle;
+  }
+
+  /* Per-Bar 4-Stem Energy Matrix SVG */
+  svg.levels {
+    display: block;
+    height: 20px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+  }
+
+  svg.levels rect {
+    fill: var(--accent);
+    stroke: var(--surface-2);
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+  }
+
+  tbody tr.playing svg.levels rect {
+    stroke: var(--surface);
+  }
+
+  /* Empty State */
+  .empty {
+    padding: 44px 20px;
+    text-align: center;
+    color: var(--ink-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background-color: var(--surface);
+    background-image: radial-gradient(circle, var(--dot-grid) 1px, transparent 1px);
+    background-size: 20px 20px;
+    font-size: 13px;
+  }
+
+  code {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    padding: 1px 6px;
+    border-radius: 4px;
+    color: var(--ink);
+  }
+
+  /* Subtle Footer */
+  .app-footer {
+    margin-top: 16px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink-3);
+  }
+
+  /* Fixed Bottom Transport & Export Deck */
+  #dock {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 25;
+    background: var(--surface);
+    border-top: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-dock);
+    padding: 9px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    align-items: center;
+  }
+
+  .dock-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .dock-sep {
+    width: 1px;
+    height: 20px;
+    background: var(--border);
+    flex-shrink: 0;
+  }
+
+  #volume {
+    width: 82px;
+    padding: 0;
+    margin: 0;
+    height: 18px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  @supports not (accent-color: auto) {
+    #volume {
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    #volume::-webkit-slider-runnable-track {
+      height: 4px;
+      border-radius: 999px;
+      background: linear-gradient(to right, var(--accent) var(--progress, 100%), var(--switch-off) var(--progress, 100%));
+    }
+    #volume::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 12px;
+      height: 12px;
+      margin-top: -4px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+  }
+
+  .volume-pct {
+    width: 34px;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 11px;
+    color: var(--ink-3);
+    text-align: right;
+  }
+
+  .now-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 180px;
+    max-width: 340px;
+    overflow: hidden;
+  }
+
+  .now-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--switch-off);
+    flex-shrink: 0;
+    transition: background 0.14s ease;
+  }
+
+  .now-dot.is-playing { background: var(--accent); }
+  .now-dot.is-loading { background: var(--ochre); }
+
+  #now {
+    font-size: 12.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dock-spacer { flex: 1 1 auto; }
+
+  #out {
+    width: 280px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+  }
+
+  .keep-label {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+
+  #log {
+    flex-basis: 100%;
+    max-height: 92px;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    border-top: 1px solid var(--border);
+    padding-top: 7px;
+  }
+
+  #log:empty {
+    display: none;
+  }
+
+  #log div {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 2px 0;
+  }
+
+  #log .ok { color: var(--forest-ink); }
+  #log .err { color: var(--crimson-ink); }
+  #log .dim { color: var(--ink-3); }
+
+  #log button {
+    height: 22px;
+    padding: 0 7px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    box-shadow: none;
+  }
+
+  /* Keyboard Shortcuts Popover */
+  .shortcuts-popover {
+    position: fixed;
+    right: 16px;
+    top: 54px;
+    width: 304px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    box-shadow: var(--shadow-md);
+    z-index: 55;
+  }
+
+  .shortcuts-popover h2 {
+    margin: 0 0 8px;
+    padding-bottom: 7px;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .shortcut-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 0;
+    font-size: 12px;
+    color: var(--ink-2);
+    gap: 10px;
+  }
+
+  kbd {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-subtle);
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .topbar { grid-template-columns: 1fr auto; }
+    .topbar-center { display: none; }
+    .topbar-right { grid-column: 2; }
+    .metric-meta { display: none; }
+    .dock-sep { display: none; }
+    .filter-submit { margin-left: 0; }
+  }
+
+  @media (max-width: 720px) {
+    .topbar, .metric-bar, form#filters, #dock { padding-left: 10px; padding-right: 10px; }
     main { padding-left: 10px; padding-right: 10px; }
-    td.track { max-width: 40vw; }
-    #now { min-width: 0; max-width: none; flex-basis: 100%; }
+    .ledger-shell { overflow-x: auto; }
+    thead th { position: static; }
+    td.track { max-width: 42vw; }
+    .now-wrap { min-width: 0; max-width: none; flex-basis: 100%; }
     #out { width: auto; flex: 1; min-width: 12em; }
-    #log { max-height: 3.6em; }
+    #search { width: 170px; }
+    #log { max-height: 4.5em; }
   }
 </style>
 </head>
 <body>
-<header>
-  <h1>breakdig</h1>
-  <span id="stats" class="dim"></span>
-  <span id="cpu-warn" class="badge" role="status" hidden title="Install the CUDA build of PyTorch for fast stem isolation.">CPU mode (keep previews run slow)</span>
-</header>
+
+<div class="sticky-chrome" id="sticky-chrome">
+  <header class="topbar">
+    <div class="topbar-left" data-hide-embed>
+      <svg class="brand-mark" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <rect x="0.75" y="0.75" width="14.5" height="14.5" rx="2" stroke="currentColor" stroke-width="1.25"/>
+        <rect x="3" y="3" width="5.5" height="5.5" rx="0.75" fill="var(--accent)"/>
+        <line x1="10.25" y1="3.5" x2="13" y2="3.5" stroke="currentColor" stroke-width="1.25" stroke-linecap="square"/>
+        <line x1="10.25" y1="6.5" x2="13" y2="6.5" stroke="currentColor" stroke-width="1.25" stroke-linecap="square"/>
+        <line x1="3" y1="11.5" x2="13" y2="11.5" stroke="currentColor" stroke-width="1.25" stroke-linecap="square"/>
+      </svg>
+      <span class="brand-name">breakdig</span>
+      <span class="brand-sep" aria-hidden="true">/</span>
+      <span class="brand-sub">BREAKS</span>
+      <span class="brand-ver" id="brand-ver" hidden></span>
+    </div>
+
+    <div class="topbar-center">
+      <span class="pattern-chip" id="pattern-chip" title="Active stem query">
+        <span class="pattern-dot" aria-hidden="true"></span>
+        <span id="active-pattern">drums only</span>
+      </span>
+    </div>
+
+    <div class="topbar-right">
+      <span id="cpu-warn" class="status-pill status-warn" role="status" hidden title="Install the CUDA build of PyTorch for fast stem isolation.">
+        <span class="pill-dot" aria-hidden="true"></span>CPU mode
+      </span>
+      <button type="button" class="icon-btn" id="shortcuts-toggle" aria-label="Keyboard shortcuts" aria-expanded="false" aria-controls="shortcuts-popover" title="Keyboard shortcuts (?)">?</button>
+      <button type="button" class="icon-btn" id="theme-toggle" data-hide-embed aria-label="Switch light/dark theme" title="Switch light/dark theme">
+        <svg id="icon-sun" class="hidden" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1.05 1.05M11.35 11.35l1.05 1.05M12.4 3.6l-1.05 1.05M4.65 11.35L3.6 12.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>
+        <svg id="icon-moon" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M12.75 9.9A5.25 5.25 0 0 1 6.1 3.25a5.5 5.5 0 1 0 6.65 6.65z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="metric-bar" aria-label="Index telemetry">
+    <div class="metric-ledger">
+      <span class="metric-seg"><span class="metric-k">TRACKS</span><span class="metric-v" id="m-tracks">-</span></span>
+      <span class="metric-seg"><span class="metric-k">AUDIO</span><span class="metric-v" id="m-hours">-</span></span>
+      <span class="metric-seg"><span class="metric-k">BARS</span><span class="metric-v" id="m-bars">-</span></span>
+      <span class="metric-seg"><span class="metric-k">MATCHES</span><span class="metric-v" id="m-matches">-</span></span>
+      <span class="metric-seg"><span class="metric-k">PICKED</span><span class="metric-v" id="m-picked">0</span></span>
+      <span class="metric-seg" id="m-engine-seg" hidden><span class="metric-k">ENGINE</span><span class="metric-v" id="m-engine">-</span></span>
+    </div>
+    <span id="stats" class="metric-meta"></span>
+  </div>
+</div>
 
 <form id="filters">
   <fieldset>
     <legend>Stems</legend>
     <div class="row">
-      <select id="mode" aria-label="stems mode" title="Only: these stems play and the rest are silent. Without: these stems are silent. With: these stems play and others may too.">
-        <option value="only">only</option>
-        <option value="with">with</option>
-        <option value="no">without</option>
-      </select>
+      <span class="select-wrap">
+        <select id="mode" class="custom-select" aria-label="stems mode" title="Only: these stems play and the rest are silent. Without: these stems are silent. With: these stems play and others may too.">
+          <option value="only">only</option>
+          <option value="with">with</option>
+          <option value="no">without</option>
+        </select>
+        <svg class="select-chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+          <path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
       <span class="stems" id="stems"></span>
     </div>
   </fieldset>
@@ -103,72 +1379,177 @@
   <fieldset>
     <label class="cap" for="bpm">BPM</label>
     <div class="row">
-      <input id="bpm" placeholder="90 or 85-100" size="11">
-      <label class="row" title="Also match half-time and double-time BPM detections"><input id="octave" type="checkbox"> ±2x BPM</label>
+      <input id="bpm" type="text" placeholder="90 or 85-100" size="11">
+      <label class="toggle-chip" title="Also match half-time and double-time BPM detections">
+        <span class="sw-control">
+          <input id="octave" type="checkbox" class="sw-input">
+          <span class="sw-track" aria-hidden="true"><span class="sw-thumb"></span></span>
+        </span>
+        <span class="mono">±2x BPM</span>
+      </label>
     </div>
   </fieldset>
   <fieldset>
     <label class="cap" for="search">Search</label>
-    <input id="search" placeholder="artist, title, album, path" size="24">
+    <span class="search-wrap">
+      <input id="search" type="search" placeholder="artist, title, album, path" size="24">
+      <kbd class="search-kbd" aria-hidden="true">/</kbd>
+    </span>
   </fieldset>
   <fieldset>
-    <legend>&nbsp;</legend>
+    <legend class="visually-hidden">Filters</legend>
     <div class="row">
-      <label class="row"><input id="skip_seams" type="checkbox"> skip seams</label>
-      <label class="row" title="Hide tracks whose source file is currently missing"><input id="existing_only" type="checkbox"> existing only</label>
+      <label class="toggle-chip">
+        <span class="sw-control">
+          <input id="skip_seams" type="checkbox" class="sw-input">
+          <span class="sw-track" aria-hidden="true"><span class="sw-thumb"></span></span>
+        </span>
+        <span>skip seams</span>
+      </label>
+      <label class="toggle-chip" title="Hide tracks whose source file is currently missing">
+        <span class="sw-control">
+          <input id="existing_only" type="checkbox" class="sw-input">
+          <span class="sw-track" aria-hidden="true"><span class="sw-thumb"></span></span>
+        </span>
+        <span>existing only</span>
+      </label>
     </div>
   </fieldset>
-  <fieldset>
-    <legend>&nbsp;</legend>
-    <button class="primary" type="submit">Find</button>
+  <fieldset class="filter-submit">
+    <legend class="visually-hidden">Run</legend>
+    <button class="primary" type="submit" title="Search sections (Ctrl+Enter)">
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M10.5 10.5L13.75 13.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <span>Find</span>
+    </button>
   </fieldset>
 </form>
 
 <main>
-  <div id="summary" class="dim" aria-live="polite"></div>
-  <table id="results" hidden>
-    <thead><tr>
-      <th scope="col"><input type="checkbox" id="all" title="select all" aria-label="select all shown"></th>
-      <th scope="col"><span class="visually-hidden">Play</span></th>
-      <th scope="col" data-sort="artist" tabindex="0">Track</th>
-      <th scope="col" class="num" data-sort="bars" tabindex="0">Bars</th>
-      <th scope="col" class="num">Start</th>
-      <th scope="col" class="num">End</th>
-      <th scope="col" class="num" data-sort="bpm" tabindex="0">BPM</th>
-      <th scope="col" class="num" data-sort="clean" tabindex="0" title="Loudest unwanted stem minus the target, in dB. Lower is cleaner.">Clean dB</th>
-      <th scope="col" title="Each stem per bar, top to bottom in the order of the stem boxes. Brighter is louder against the mix.">Stems</th>
-    </tr></thead>
-    <tbody></tbody>
-  </table>
+  <div class="sec-head">
+    <div class="sec-head-left">
+      <h1 class="sec-title">01 / MATCHING SECTIONS</h1>
+      <span id="summary" aria-live="polite"></span>
+    </div>
+    <span class="stem-legend" title="Each column is one bar. Rows top to bottom: drums, bass, vocals, other.">
+      <span>D / B / V / O</span>
+      <span class="stem-legend-swatch" aria-hidden="true"></span>
+      <span>-30 to 0 dB</span>
+    </span>
+  </div>
+
+  <div class="ledger-shell" id="results-shell" hidden>
+    <table id="results" hidden>
+      <thead><tr>
+        <th scope="col" style="width: 38px;"><input type="checkbox" id="all" title="select all" aria-label="select all shown"></th>
+        <th scope="col" style="width: 44px;"><span class="visually-hidden">Play</span></th>
+        <th scope="col" data-sort="artist" tabindex="0">Track</th>
+        <th scope="col" class="num" data-sort="bars" tabindex="0">Bars</th>
+        <th scope="col" class="num">Start</th>
+        <th scope="col" class="num">End</th>
+        <th scope="col" class="num" data-sort="bpm" tabindex="0">BPM</th>
+        <th scope="col" class="num" data-sort="clean" tabindex="0" title="Loudest unwanted stem minus the target, in dB. Lower is cleaner.">Clean dB</th>
+        <th scope="col" title="Each stem per bar, top to bottom in the order of the stem boxes. Brighter is louder against the mix.">Stems</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
   <div id="empty" class="empty dim" hidden></div>
+
+  <footer class="app-footer" data-hide-embed>
+    <span>breakdig · local stem &amp; break finder · Christo Bosch / Booyaka101</span>
+    <span>Zero CDN · Offline-first local instrument</span>
+  </footer>
 </main>
 
 <div id="dock">
-  <button type="button" id="stop" disabled>Stop</button>
-  <label class="row"><input type="checkbox" id="loop" checked> loop</label>
-  <label class="row">volume <input type="range" id="volume" min="0" max="1" step="0.01" value="1"></label>
-  <span id="now" class="dim" aria-live="polite">Space plays the selected row, arrow keys move.</span>
-  <span style="flex:1"></span>
-  <input id="out" title="export folder" aria-label="export folder">
-  <label class="row" title="16-bit, BRK_0001.WAV names and an index.csv">
-    <select id="sp404" aria-label="export format">
-      <option value="">wav files</option>
-      <option value="mk2">SP-404 MKII</option>
-      <option value="sx">SP-404 SX / A</option>
-    </select></label>
-  <label class="row" title="Separate each section again and keep only these stems, in previews and exports. Takes a few seconds a clip.">keep
-    <select id="keep">
-      <option value="">whole mix</option>
-      <option value="drums">drums</option>
-      <option value="drums+bass">drums + bass</option>
-      <option value="drums+bass+other">no vocals</option>
-      <option value="bass">bass</option>
-      <option value="vocals">vocals</option>
-      <option value="other">other</option>
-    </select></label>
-  <button class="primary" id="export" disabled>Export 0</button>
-  <button type="button" id="clear" title="untick everything, including rows the current search hides" hidden>clear</button>
+  <div class="dock-group">
+    <button type="button" id="stop" disabled>
+      <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+        <rect x="2" y="2" width="8" height="8" rx="1" stroke="currentColor" stroke-width="1.5" fill="currentColor"/>
+      </svg>
+      <span>Stop</span>
+    </button>
+    <label class="toggle-chip" title="Gapless Web Audio loop playback">
+      <span class="sw-control">
+        <input type="checkbox" id="loop" class="sw-input" checked>
+        <span class="sw-track" aria-hidden="true"><span class="sw-thumb"></span></span>
+      </span>
+      <span>loop</span>
+    </label>
+    <label class="row" title="Preview playback volume">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true" style="color: var(--ink-3); flex-shrink: 0;">
+        <path d="M2.5 6h2.75L9 3v10L5.25 10H2.5V6z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M11.5 5.5a3.5 3.5 0 0 1 0 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <input type="range" id="volume" min="0" max="1" step="0.01" value="1" aria-label="volume">
+      <span id="volume-pct" class="volume-pct">100%</span>
+    </label>
+  </div>
+
+  <span class="dock-sep" aria-hidden="true"></span>
+
+  <div class="now-wrap">
+    <span id="now-dot" class="now-dot" aria-hidden="true"></span>
+    <span id="now" class="dim" aria-live="polite">Space plays the selected row, arrow keys move.</span>
+  </div>
+
+  <span class="dock-spacer"></span>
+
+  <div class="dock-group" style="flex-wrap: wrap;">
+    <input id="out" type="text" class="text-input" title="export folder" aria-label="export folder">
+    <span class="select-wrap" title="16-bit, BRK_0001.WAV names and an index.csv">
+      <select id="sp404" class="custom-select" aria-label="export format">
+        <option value="">wav files</option>
+        <option value="mk2">SP-404 MKII</option>
+        <option value="sx">SP-404 SX / A</option>
+      </select>
+      <svg class="select-chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+        <path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </span>
+    <label class="row" title="Separate each section again and keep only these stems, in previews and exports. Takes a few seconds a clip.">
+      <span class="keep-label">keep</span>
+      <span class="select-wrap">
+        <select id="keep" class="custom-select">
+          <option value="">whole mix</option>
+          <option value="drums">drums</option>
+          <option value="drums+bass">drums + bass</option>
+          <option value="drums+bass+other">no vocals</option>
+          <option value="bass">bass</option>
+          <option value="vocals">vocals</option>
+          <option value="other">other</option>
+        </select>
+        <svg class="select-chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+          <path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+    </label>
+    <button class="primary" id="export" type="button" disabled>Export 0</button>
+    <button type="button" class="btn-ghost" id="clear" title="untick everything, including rows the current search hides" hidden>clear</button>
+  </div>
+
   <div id="log"></div>
+</div>
+
+<div class="shortcuts-popover" id="shortcuts-popover" role="dialog" aria-label="Keyboard shortcuts" hidden>
+  <h2>
+    <span>Keyboard Shortcuts</span>
+    <button type="button" class="icon-btn" id="shortcuts-close" aria-label="Close shortcuts" style="width:22px;height:22px;">
+      <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+        <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+    </button>
+  </h2>
+  <div class="shortcut-row"><span>Play / stop selected row</span><kbd>Space</kbd></div>
+  <div class="shortcut-row"><span>Audition previous / next</span><span><kbd>↑</kbd> <kbd>↓</kbd></span></div>
+  <div class="shortcut-row"><span>Run Find query</span><kbd>Ctrl+Enter</kbd></div>
+  <div class="shortcut-row"><span>Focus track search</span><kbd>/</kbd></div>
+  <div class="shortcut-row"><span>Toggle this reference</span><kbd>?</kbd></div>
+  <div class="shortcut-row"><span>Close popover / blur input</span><kbd>Esc</kbd></div>
 </div>
 
 <script>
@@ -183,6 +1564,72 @@ const FIELDS = ["mode", "min_bars", "silence_db", "cleaner_than", "bpm", "octave
 const CHECKBOXES = new Set(["octave", "skip_seams", "existing_only"]);
 const SORT_DIR = {artist: "ascending", bars: "descending", bpm: "ascending", clean: "ascending"};
 
+const PLAY_SVG = '<svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 2l7 4-7 4V2z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+const STOP_SVG = '<svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><rect x="2" y="2" width="8" height="8" rx="1" fill="currentColor"/></svg>';
+
+/* Theme persistence + system fallback + same-origin embed sync */
+const themeMql = window.matchMedia("(prefers-color-scheme: dark)");
+function effectiveTheme() {
+  const explicit = document.documentElement.dataset.theme;
+  if (explicit === "light" || explicit === "dark") return explicit;
+  return themeMql.matches ? "dark" : "light";
+}
+function syncThemeUI() {
+  const dark = effectiveTheme() === "dark";
+  $("#icon-sun").classList.toggle("hidden", !dark);
+  $("#icon-moon").classList.toggle("hidden", dark);
+  $("#theme-toggle").title = dark ? "Switch to light theme" : "Switch to dark theme";
+  $("#theme-toggle").setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
+}
+function applyTheme(theme, persist = false) {
+  if (theme === "light" || theme === "dark") {
+    document.documentElement.dataset.theme = theme;
+    if (persist) {
+      try { localStorage.setItem("booyaka:theme", theme); } catch {}
+    }
+  }
+  syncThemeUI();
+}
+$("#theme-toggle").addEventListener("click", () => {
+  applyTheme(effectiveTheme() === "dark" ? "light" : "dark", true);
+});
+themeMql.addEventListener("change", () => {
+  if (!document.documentElement.dataset.theme) syncThemeUI();
+});
+window.addEventListener("storage", e => {
+  if (e.key === "booyaka:theme") {
+    if (e.newValue === "light" || e.newValue === "dark") {
+      document.documentElement.dataset.theme = e.newValue;
+    } else {
+      delete document.documentElement.dataset.theme;
+    }
+    syncThemeUI();
+  }
+});
+window.addEventListener("message", ev => {
+  if (ev.origin !== window.location.origin) return;
+  if (ev.data && ev.data.type === "booyaka:theme" && (ev.data.theme === "light" || ev.data.theme === "dark")) {
+    applyTheme(ev.data.theme, false);
+  }
+});
+syncThemeUI();
+
+function setShortcutsOpen(open) {
+  $("#shortcuts-popover").hidden = !open;
+  $("#shortcuts-toggle").setAttribute("aria-expanded", String(open));
+}
+$("#shortcuts-toggle").addEventListener("click", e => {
+  e.stopPropagation();
+  setShortcutsOpen($("#shortcuts-popover").hidden);
+});
+$("#shortcuts-close").addEventListener("click", () => setShortcutsOpen(false));
+document.addEventListener("click", e => {
+  const pop = $("#shortcuts-popover");
+  if (!pop.hidden && !pop.contains(e.target) && e.target !== $("#shortcuts-toggle")) {
+    setShortcutsOpen(false);
+  }
+});
+
 function clock(t) {
   const ms = Math.round(t * 1000), m = Math.floor(ms / 60000);
   return `${m}:${((ms - m * 60000) / 1000).toFixed(3).padStart(6, "0")}`;
@@ -191,6 +1638,12 @@ function el(tag, props = {}, ...kids) {
   const e = Object.assign(document.createElement(tag), props);
   e.append(...kids);
   return e;
+}
+function syncVolumeUI() {
+  const v = +$("#volume").value;
+  const pct = Math.round(v * 100);
+  $("#volume-pct").textContent = `${pct}%`;
+  $("#volume").style.setProperty("--progress", `${pct}%`);
 }
 async function get(url, opts = {}) {
   let r;
@@ -215,12 +1668,25 @@ async function loadStats() {
   const hours = (s.audio_seconds / 3600).toFixed(1);
   const cascadeNote = s.cascade && s.cascade !== "off" ? ` · cascade ${s.cascade}` : "";
   const modelNote = s.model ? ` · ${s.model}` : "";
-  $("#stats").textContent = `${s.ok} tracks, ${hours} h, ${s.bars} bars · ${s.home} · v${s.version}${cascadeNote}${modelNote}`;
+  $("#m-tracks").textContent = `${s.ok}`;
+  $("#m-hours").textContent = `${hours}h`;
+  $("#m-bars").textContent = `${s.bars}`;
+  $("#brand-ver").textContent = `v${s.version}`;
+  $("#brand-ver").hidden = false;
+  if (s.model || (s.cascade && s.cascade !== "off")) {
+    const eng = [s.model || "", s.cascade && s.cascade !== "off" ? `cascade:${s.cascade}` : ""].filter(Boolean).join(" ");
+    $("#m-engine").textContent = eng;
+    $("#m-engine-seg").hidden = false;
+  } else {
+    $("#m-engine-seg").hidden = true;
+  }
+  $("#stats").textContent = s.home;
+  $("#stats").title = `${s.ok} tracks, ${hours} h, ${s.bars} bars · ${s.home} · v${s.version}${cascadeNote}${modelNote}`;
   $("#cpu-warn").hidden = s.cuda !== false;
   $("#stems").replaceChildren(...s.stems.map(st =>
-    el("label", {}, el("input", {type: "checkbox", value: st, checked: st === "drums"}), st)));
+    el("label", {className: "stem-chip"}, el("input", {type: "checkbox", value: st, checked: st === "drums"}), st)));
   $("#no_stems").replaceChildren(...s.stems.map(st =>
-    el("label", {}, el("input", {type: "checkbox", value: st, checked: false}), st)));
+    el("label", {className: "stem-chip"}, el("input", {type: "checkbox", value: st, checked: false}), st)));
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem("breakdig.filters")); } catch {}
   if (saved && Array.isArray(saved.stems)) {
@@ -265,7 +1731,8 @@ async function search(ev) {
   const mine = ++searches;  // a slow earlier search must not overwrite a later one
   const fail = message => {
     $("#summary").textContent = message;
-    $("#results").hidden = $("#empty").hidden = true;
+    $("#m-matches").textContent = "0";
+    $("#results").hidden = $("#results-shell").hidden = $("#empty").hidden = true;
     rows = [];
     current = -1;
     unlisted();
@@ -293,6 +1760,8 @@ async function search(ev) {
   if (current < 0) unlisted();
   const shown = rows.length < data.total ? `, showing the first ${rows.length}` : "";
   $("#summary").textContent = `${data.total} section(s), ${data.pattern}${shown}.`;
+  $("#active-pattern").textContent = data.pattern;
+  $("#m-matches").textContent = `${data.total}`;
   document.querySelectorAll("th[data-sort]").forEach(th => {
     th.classList.toggle("sorted", th.dataset.sort === sort);
     if (th.dataset.sort === sort) th.setAttribute("aria-sort", SORT_DIR[sort]);
@@ -302,28 +1771,39 @@ async function search(ev) {
   tbody.replaceChildren(...rows.map((s, i) => {
     const bpm = s.bpm ? s.bpm.toFixed(1) : "?";
     const track = el("td", {className: "track", title: s.path},
-      `${s.artist} - ${s.title}`, s.album ? el("span", {className: "album"}, ` · ${s.album}`) : "",
+      el("span", {className: "track-main"}, `${s.artist} - ${s.title}`),
+      s.album ? el("span", {className: "album"}, ` · ${s.album}`) : "",
       s.seam ? el("span", {className: "seam", title: "crosses a chunk seam in a long file"}, "seam") : "");
     const name = `${s.artist} - ${s.title}, bars ${s.first_bar}-${s.last_bar}`;
+    const playBtn = el("button", {className: "play", type: "button",
+                                  onclick: () => play(i), ariaLabel: `play ${name}`});
+    playBtn.innerHTML = PLAY_SVG;
+    const cleanText = s.clean === null ? "-" : s.clean.toFixed(1);
+    const cleanClass = s.clean === null ? "num col-clean"
+      : s.clean <= -30 ? "num col-clean is-clean"
+      : s.clean > -20 ? "num col-clean is-bleed"
+      : "num col-clean";
+    const sev = s.seam ? "err" : (s.clean !== null && s.clean > -20) ? "warn" : (s.clean !== null && s.clean <= -30) ? "ok" : "";
     const tr = el("tr", {},
       el("td", {}, el("input", {type: "checkbox", value: s.id, checked: picked.has(s.id), onchange: pick,
                                 ariaLabel: `pick ${name}`})),
-      el("td", {}, el("button", {className: "play", type: "button", textContent: "▶",
-                                 onclick: () => play(i), ariaLabel: `play ${name}`})),
+      el("td", {}, playBtn),
       track,
-      el("td", {className: "num"}, `${s.bars}`),
+      el("td", {className: "num col-bars"}, `${s.bars}`),
       el("td", {className: "num"}, clock(s.start)),
       el("td", {className: "num"}, clock(s.end)),
       el("td", {className: "num"}, bpm),
-      el("td", {className: "num"}, s.clean === null ? "-" : s.clean.toFixed(1)),
-      el("td", {}, levelStrip(s.levels)));
+      el("td", {className: cleanClass}, cleanText),
+      el("td", {title: "Stems top to bottom: drums, bass, vocals, other (brighter = louder vs mix)"}, levelStrip(s.levels)));
     tr.dataset.i = i;
+    if (sev) tr.dataset.severity = sev;
     if (i === current) tr.classList.add("playing");
     return tr;
   }));
   showPlaying();
   $("#all").checked = rows.length > 0 && rows.every(s => picked.has(s.id));
   $("#results").hidden = rows.length === 0;
+  $("#results-shell").hidden = rows.length === 0;
   const empty = $("#empty");
   empty.hidden = rows.length > 0;
   countSelected();
@@ -345,7 +1825,7 @@ function levelStrip(levels) {
   const svg = document.createElementNS(SVG, "svg");
   const attrs = (e, a) => { for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); return e; };
   attrs(svg, {class: "levels", viewBox: `0 0 ${levels.length} 4`, preserveAspectRatio: "none",
-              width: Math.max(32, Math.min(8 * levels.length, 128)), height: 16, "aria-hidden": "true"});
+              width: Math.max(40, Math.min(9 * levels.length, 144)), height: 20, "aria-hidden": "true"});
   // dB against the mix: 0 is a stem that is the whole mix, -30 and under is as good as silent.
   levels.forEach((bar, x) => bar.forEach((db, y) => svg.append(attrs(document.createElementNS(SVG, "rect"),
     {x, y, width: 1, height: 1, "fill-opacity": Math.max(0, Math.min(1, 1 + db / 30)).toFixed(2)}))));
@@ -374,10 +1854,13 @@ async function clipBuffer(id, signal) {
 function showPlaying() {
   document.querySelectorAll("button.play").forEach(b => {
     const on = !!source && b.closest("tr").dataset.i === `${current}`;
-    b.textContent = on ? "■" : "▶";
+    b.innerHTML = on ? STOP_SVG : PLAY_SVG;
     b.ariaPressed = `${on}`;
   });
   $("#stop").disabled = !source && !loading;
+  const dot = $("#now-dot");
+  dot.classList.toggle("is-playing", !!source);
+  dot.classList.toggle("is-loading", !!loading && !source);
 }
 function stop() {
   const wasLoading = !!loading;
@@ -387,7 +1870,10 @@ function stop() {
     loading = null;
   }
   if (source) { source.onended = null; source.stop(); source = null; }
-  if (wasLoading) $("#now").textContent = HINT;
+  if (wasLoading) {
+    $("#now").textContent = HINT;
+    $("#now").className = "dim";
+  }
   showPlaying();
 }
 // The previewed row is no longer listed, so nothing on the page could stop it.
@@ -451,6 +1937,8 @@ function countSelected() {
   $("#export").textContent = `Export ${picked.size}`;
   $("#export").disabled = exporting || picked.size === 0;
   $("#clear").hidden = picked.size === 0;
+  $("#m-picked").textContent = `${picked.size}`;
+  $("#m-picked").classList.toggle("is-accent", picked.size > 0);
 }
 
 function logLine(cls, text, path) {
@@ -498,6 +1986,7 @@ $("#skip_seams").addEventListener("change", search);
 $("#existing_only").addEventListener("change", search);
 $("#loop").checked = localStorage.getItem("breakdig.loop") !== "false";
 $("#volume").value = localStorage.getItem("breakdig.volume") ?? 1;
+syncVolumeUI();
 $("#loop").addEventListener("change", e => {
   if (source) source.loop = e.target.checked;
   localStorage.setItem("breakdig.loop", e.target.checked);
@@ -514,6 +2003,7 @@ $("#keep").addEventListener("change", e => {
 $("#volume").addEventListener("input", e => {
   if (gain) gain.gain.value = +e.target.value;
   localStorage.setItem("breakdig.volume", e.target.value);
+  syncVolumeUI();
 });
 $("#all").addEventListener("change", e => {
   document.querySelectorAll("#results tbody input").forEach(i => {
@@ -530,11 +2020,44 @@ document.querySelectorAll("th[data-sort]").forEach(th => {
 });
 new ResizeObserver(() => {
   const h = $("#dock").offsetHeight;
-  document.querySelector("main").style.paddingBottom = `${h + 20}px`;
+  document.querySelector("main").style.paddingBottom = `${h + 24}px`;
   document.documentElement.style.scrollPaddingBottom = `${h}px`;
 }).observe($("#dock"));
+new ResizeObserver(() => {
+  const h = $("#sticky-chrome").offsetHeight;
+  document.documentElement.style.setProperty("--chrome-h", `${h}px`);
+}).observe($("#sticky-chrome"));
+
 document.addEventListener("keydown", e => {
-  if (e.target.matches("input:not([type=checkbox]), select") || !rows.length) return;
+  const inText = e.target.matches('input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select');
+  if (e.key === "Escape") {
+    if (!$("#shortcuts-popover").hidden) {
+      e.preventDefault();
+      setShortcutsOpen(false);
+    } else if (inText) {
+      e.target.blur();
+    }
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+    e.preventDefault();
+    search();
+    return;
+  }
+  if (!inText && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (e.key === "/") {
+      e.preventDefault();
+      $("#search").focus();
+      $("#search").select();
+      return;
+    }
+    if (e.key === "?") {
+      e.preventDefault();
+      setShortcutsOpen($("#shortcuts-popover").hidden);
+      return;
+    }
+  }
+  if (inText || !rows.length) return;
   // Space ticks a checkbox and presses a button; anywhere else it plays the selected row.
   if (e.key === " " && e.target.matches("input[type=checkbox], button, th")) return;
   const to = {" ": current < 0 ? 0 : current, ArrowDown: current + 1, ArrowUp: Math.max(current - 1, 0)}[e.key];
